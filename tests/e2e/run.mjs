@@ -96,10 +96,16 @@ async function teardown(players) { for (const p of players) await p.ctx.close().
 
 async function hold(page, key, ms) { await page.keyboard.down(key); await sleep(ms); await page.keyboard.up(key); }
 
+const SKIP = Symbol('ignoré');
+const skipped = [];
 async function test(name, f) {
   if (args.only && !name.includes(args.only)) return;
   const t0 = Date.now();
-  try { await f(); results.push({ name, ok: true, ms: Date.now() - t0 }); console.log(`✓ ${name} (${Date.now() - t0} ms)`); }
+  try {
+    const r = await f();
+    if (r === SKIP) { skipped.push(name); console.log(`– ${name} : ignoré`); return; }
+    results.push({ name, ok: true, ms: Date.now() - t0 }); console.log(`✓ ${name} (${Date.now() - t0} ms)`);
+  }
   catch (e) { results.push({ name, ok: false, err: e.message }); console.log(`✗ ${name}\n   ${e.message}`); }
 }
 
@@ -132,15 +138,17 @@ await test('saut (Espace) et chute dans le vide : mort puis réapparition au poi
     // attendre que le personnage soit posé (il peut encore tomber au point d'apparition)
     let y0 = -1;
     await until(async () => { const y = (await state(a)).players.find((p) => p.id === me).y; const ok = Math.abs(y - y0) < 0.5; y0 = y; await sleep(150); return ok; }, 5000, 'personnage posé');
-    await a.page.keyboard.press('Space');
-    await until(async () => (await state(a)).players.find((p) => p.id === me).y < y0 - 60, 3000, 'saut visible');
+    // saut tenu 250 ms (le saut est variable : un appui très bref donne un petit saut) ; hauteur observée à chaque image
+    const jumped = a.page.waitForFunction(([id, y]) => window.__c10.ctrl.lastRenderState?.players.find((p) => p.id === id)?.y < y - 60, [me, y0], { timeout: 4000, polling: 'raf' });
+    await hold(a.page, 'Space', 250);
+    await jumped.catch(() => { throw new Error('délai dépassé : saut visible'); });
     await sleep(800);
     // courir vers la fosse (x≈1100) en sautant la marche de pierre (x≈620)
     await a.page.keyboard.down('KeyD');
     let hopped = false;
     await until(async () => {
       const p = (await state(a)).players.find((x) => x.id === me);
-      if (!hopped && p.x > 470) { hopped = true; await a.page.keyboard.press('Space'); }
+      if (!hopped && p.x > 470) { hopped = true; await hold(a.page, 'Space', 250); }
       return p.status === 'dead';
     }, 10000, 'mort dans la fosse');
     await a.page.keyboard.up('KeyD');
@@ -233,6 +241,56 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
   } finally { await p.ctx.close(); }
 });
 
+await test('compte joueur : création, connexion, partie avec le compte, déconnexion (faux Supabase)', async () => {
+  const health = await (await fetch(new URL('/health', SERVER))).json();
+  if (!health.features?.includes('accounts')) { console.log('   (serveur lancé sans SUPABASE_URL ; voir tests/e2e/fake-supabase.mjs)'); return SKIP; }
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('menuitem', { name: /Compte/ }).click({ timeout: 15000 });
+    // création : Supabase exige la confirmation de l'adresse
+    await page.getByRole('tab', { name: 'Créer un compte' }).click();
+    await page.getByLabel('Pseudo').fill('Nouveau');
+    await page.getByLabel('E-mail').fill(`nouveau-${Date.now()}@channel10.dev`);
+    await page.getByLabel('Mot de passe').fill('motdepasse123');
+    await page.getByRole('button', { name: 'Créer mon compte' }).click();
+    await page.getByText(/Ouvrez le lien reçu par e-mail/).waitFor({ timeout: 8000 });
+    // mauvais mot de passe : message en français
+    await page.getByLabel('E-mail').fill('test@channel10.dev');
+    await page.getByLabel('Mot de passe').fill('faux-mot-de-passe');
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).last().click();
+    await page.getByText('E-mail ou mot de passe incorrect.').waitFor({ timeout: 8000 });
+    // connexion
+    await page.getByLabel('Mot de passe').fill('motdepasse123');
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).last().click();
+    await page.getByText(/Connecté : /).first().waitFor({ timeout: 8000 });
+    await page.getByText('Testeur').first().waitFor();
+    await page.screenshot({ path: `${SHOTS}/compte.png` });
+    // le serveur de jeu accepte le jeton et sert la progression du compte
+    const status = await page.evaluate(async (srv) => {
+      const t = JSON.parse(localStorage.getItem('c10.auth')).access_token;
+      return (await fetch(`${srv}/progress/me`, { headers: { Authorization: `Bearer ${t}` } })).status;
+    }, SERVER.origin);
+    assert(status === 200, `progression du compte lisible (${status})`);
+    await page.getByRole('button', { name: /Retour/ }).click();
+    await page.getByRole('menuitem', { name: /Connecté : Testeur/ }).waitFor();
+    // une partie solo démarre avec le compte (jeton vérifié par le serveur à la connexion)
+    await page.getByRole('menuitem', { name: /Solo/ }).click();
+    await page.getByRole('button', { name: 'Jouer' }).click();
+    await until(async () => (await state({ page }))?.players.length === 1, 30000, 'partie lancée avec le compte');
+    await page.getByRole('button', { name: /Menu pause/ }).click();
+    await page.getByRole('menuitem', { name: /accueil/ }).click();
+    // déconnexion
+    await page.getByRole('menuitem', { name: /Compte/ }).click();
+    await page.getByRole('button', { name: 'Se déconnecter' }).click();
+    await page.getByRole('tab', { name: 'Se connecter' }).waitFor({ timeout: 8000 });
+    assert(errors.length === 0, `erreurs : ${errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
 await test('entraînement hors ligne (outil de développement ?dev=1)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -252,5 +310,5 @@ await test('entraînement hors ligne (outil de développement ?dev=1)', async ()
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} tests e2e réussis`);
+console.log(`\n${results.length - failed.length}/${results.length} tests e2e réussis${skipped.length ? ` (${skipped.length} ignoré${skipped.length > 1 ? 's' : ''})` : ''}`);
 process.exit(failed.length ? 1 : 0); // ferme aussi le proxy éventuel

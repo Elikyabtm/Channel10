@@ -7,6 +7,7 @@ import { VMenu } from './MainMenu';
 import type { NetSession } from '@/lib/net';
 import { fetchProgress, getName, getSettings, saveSettings, setName, type ServerProgress, type Settings } from '@/lib/profile';
 import { sfx } from '@/lib/audio';
+import { authEnabled, signIn, signOut, signUp, useAccount } from '@/lib/auth';
 
 /* -------------------------------------------------------------- Multijoueur */
 /** Multijoueur : pseudo puis création / jonction d'un salon privé. */
@@ -238,6 +239,83 @@ export function TrainingSetup({ start, back }: { start: (a: AvatarId) => void; b
         <AvatarCard slot={i} avatar={a} name="Vous" onPrev={() => setI((i + 3) % 4)} onNext={() => setI((i + 1) % 4)} me />
       </div>
       <VMenu items={[{ label: 'Commencer', onSelect: () => start(a) }]} />
+      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------- Compte */
+/** Compte joueur facultatif : la progression suit le joueur d'un appareil à l'autre. */
+export function AccountScreen({ back }: { back: () => void }) {
+  const account = useAccount();
+  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [pseudo, setPseudo] = useState('');
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [prog, setProg] = useState<ServerProgress | null>(null);
+  useEffect(() => { setPseudo(getName()); }, []);
+  useEffect(() => { if (account) { const t = setTimeout(() => fetchProgress().then(setProg), 400); return () => clearTimeout(t); } }, [account]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(''); setMsg('');
+    if (!email.trim() || !pw) { setErr('Renseignez l\'e-mail et le mot de passe.'); return; }
+    if (mode === 'up' && !pseudo.trim()) { setErr('Choisissez un pseudo.'); return; }
+    setBusy(true);
+    try {
+      if (mode === 'in') { const r = await signIn(email, pw); if (r) setErr(r); }
+      else {
+        const r = await signUp(email, pw, pseudo);
+        if (r.error) setErr(r.error);
+        else if (r.confirm) { setMsg('Compte créé ! Ouvrez le lien reçu par e-mail pour confirmer votre adresse, puis connectez-vous.'); setMode('in'); }
+        if (!r.error) setName(pseudo.trim());
+      }
+    } finally { setBusy(false); setPw(''); }
+  };
+
+  if (!authEnabled()) {
+    return (
+      <>
+        <h1 className="title">Compte</h1>
+        <div className="panel" style={{ maxWidth: 520 }}><p style={{ margin: 0 }}>Les comptes ne sont pas encore activés sur ce site. Vous jouez en invité : votre progression est gardée sur cet appareil.</p></div>
+        <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <h1 className="title">Compte</h1>
+      {account === undefined && <p>Chargement…</p>}
+      {account && (
+        <div className="panel account" style={{ display: 'grid', gap: 12, minWidth: 'min(460px, 90%)' }}>
+          <p style={{ margin: 0 }}>Connecté : <strong>{account.pseudo || account.email}</strong><br /><span className="muted">{account.email}</span></p>
+          <p style={{ margin: 0 }}>💎 {prog?.fragments.length ?? 0} / 10 fragments · votre progression vous suit sur tous vos appareils.</p>
+          <button className="btn" onClick={() => signOut()}>Se déconnecter</button>
+        </div>
+      )}
+      {account === null && (
+        <form className="panel account" onSubmit={submit} style={{ display: 'grid', gap: 14, minWidth: 'min(460px, 90%)' }}>
+          <div className="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === 'in'} className={`tab${mode === 'in' ? ' on' : ''}`} onClick={() => { setMode('in'); setErr(''); }}>Se connecter</button>
+            <button type="button" role="tab" aria-selected={mode === 'up'} className={`tab${mode === 'up' ? ' on' : ''}`} onClick={() => { setMode('up'); setErr(''); }}>Créer un compte</button>
+          </div>
+          <p className="muted" style={{ margin: 0 }}>Facultatif : sans compte, vous jouez en invité. Avec un compte, vos fragments vous suivent sur tous vos appareils ; ceux déjà gagnés ici sont conservés.</p>
+          {mode === 'up' && (
+            <div className="field"><label htmlFor="acc-pseudo">Pseudo</label>
+              <input id="acc-pseudo" className="input" maxLength={16} value={pseudo} onChange={(e) => setPseudo(e.target.value)} autoComplete="nickname" /></div>
+          )}
+          <div className="field"><label htmlFor="acc-email">E-mail</label>
+            <input id="acc-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></div>
+          <div className="field"><label htmlFor="acc-pw">Mot de passe</label>
+            <input id="acc-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} /></div>
+          <button className="btn primary" type="submit" disabled={busy}>{mode === 'in' ? 'Se connecter' : 'Créer mon compte'}</button>
+          {msg && <p style={{ color: 'var(--ok)', margin: 0 }} role="status">{msg}</p>}
+          <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>
+        </form>
+      )}
       <button className="btn ghost back" onClick={back}>◀ Retour</button>
     </>
   );

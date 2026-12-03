@@ -22,7 +22,7 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
 
-**Menu.** Solo · Multijoueur · Épisodes · Options · Crédits.
+**Menu.** Solo · Multijoueur · Épisodes · Compte · Options · Crédits.
 
 **Solo.** « Solo » : pseudo et personnage sur un seul écran, puis « Jouer ». La partie démarre directement, sans salon : le client crée un salon d'un seul joueur et le lance aussitôt. Ce salon solo est privé : personne ne peut le rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
 - Le monde reçoit l'interrupteur virtuel `$solo` (`SOLO_SWITCH`), et les niveaux s'en servent dans leurs conditions pour leurs variantes solo, par exemple `active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }`.
@@ -31,7 +31,11 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Checkpoints.** Drapeaux et braseros allumés servent de points de reprise (jamais en arrière). Mourir avec la torche la rend au joueur à sa réapparition. Une torche tombée revient au dernier brasero allumé. Le menu pause propose « Revenir au dernier checkpoint » (message `cp`, validé par la simulation : vivant, hors poursuite, une fois toutes les 3 s).
 
-**Invités.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`. Supabase n'est pas utilisé (prévu plus tard, optionnel).
+**Invités et comptes.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`.
+Les comptes (menu « Compte », e-mail et mot de passe via Supabase Auth) sont facultatifs. Avec un compte, la progression suit le joueur d'un appareil à l'autre.
+- Le client envoie son jeton d'accès en rejoignant un salon. Le serveur le vérifie auprès de Supabase (`GET /auth/v1/user`, résultat gardé 1 min) et refuse un jeton invalide. Une victoire est alors enregistrée sous `user:<id>` au lieu du profil invité.
+- À la connexion, la progression invitée de l'appareil est fusionnée dans le compte (`POST /progress/claim`), sans rien perdre.
+- La progression reste dans le fichier du serveur (`DATA_DIR`). Supabase ne sert qu'à l'identité : ni table ni clé secrète.
 
 ## Commandes locales
 
@@ -62,6 +66,15 @@ npm run test:e2e
 ```
 
 Tests en navigateurs réels ; nécessite `npm run dev` (ou les builds de production) déjà lancé. Options : `--only=<texte>`, `BASE_URL=…`.
+Le test des comptes est ignoré si le serveur n'a pas de Supabase. Pour le lancer sans vrai projet, utiliser le faux Supabase fourni :
+
+```bash
+node tests/e2e/fake-supabase.mjs
+```
+
+```bash
+SUPABASE_URL=http://localhost:54329 SUPABASE_ANON_KEY=cle-publique-test NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329 NEXT_PUBLIC_SUPABASE_ANON_KEY=cle-publique-test npm run dev
+```
 
 ```bash
 npm run build
@@ -99,11 +112,19 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 - Start : `npm start -w @channel10/server`
 - Healthcheck Path : `/health` ; Serverless désactivé (les parties WebSocket doivent rester ouvertes)
 - Variables (voir `apps/server/.env.example`) : `PORT=8080` (même port que celui du domaine public), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
-- Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo"]}`. Sans `features`, le serveur déployé est une ancienne version.
+- Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo","checkpoint"]}` (plus `"accounts"` si les comptes sont configurés). Sans `features`, le serveur déployé est une ancienne version.
+
+**Comptes → Supabase** (facultatif ; sans ces variables, tout le monde joue en invité) :
+1. Créer un projet sur supabase.com (offre gratuite).
+2. Authentication → Sign In / Providers : laisser « Email » activé. Garder « Confirm email » pour exiger la confirmation de l'adresse.
+3. Authentication → URL Configuration : « Site URL » = l'adresse Vercel du jeu, pour que le lien de confirmation y ramène.
+4. Project Settings → API Keys : copier l'URL du projet et la clé publique (`anon` ou `publishable`). Jamais la clé `service_role` / `secret`.
+5. Vercel : `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Railway : `SUPABASE_URL` et `SUPABASE_ANON_KEY`, mêmes valeurs. Redéployer les deux.
+6. Contrôle : `/health` contient `"accounts"` dans `features`.
 
 **Client → Vercel** :
 - Root directory : `apps/web` (Vercel détecte Next.js ; les workspaces npm sont installés depuis la racine).
-- Variable : `NEXT_PUBLIC_SERVER_URL=wss://votre-serveur.up.railway.app`. C'est la seule variable côté client et elle n'est pas secrète.
+- Variables : `NEXT_PUBLIC_SERVER_URL=wss://votre-serveur.up.railway.app`, et pour les comptes les deux variables Supabase ci-dessus. Aucune n'est secrète.
 - Garder « Include files outside the root directory » activé (le client importe `packages/shared`). `apps/web` déclare lui-même `typescript` : sans lui, Next.js ignore `tsconfig.json` et l'alias `@/` ne se résout pas.
 - Sans serveur temps réel joignable, le menu et l'entraînement solo fonctionnent ; le multijoueur affiche une erreur de connexion.
 

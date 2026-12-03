@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@channel10/shared": "0.1.0",
+    "@supabase/supabase-js": "2.119.2",
     "colyseus.js": "0.16.22",
     "next": "15.5.29",
     "phaser": "3.90.0",

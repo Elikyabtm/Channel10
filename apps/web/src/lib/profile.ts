@@ -33,7 +33,12 @@ export const HTTP_URL = SERVER_URL.replace(/^ws/, 'http');
 export interface ServerProgress { fragments: number[]; episodes: Record<string, { stars: number; bestTime: number }> }
 export async function fetchProgress(): Promise<ServerProgress | null> {
   try {
-    const r = await fetch(`${HTTP_URL}/progress/${getProfileId()}`, { cache: 'no-store' });
+    // connecté : progression du compte ; sinon celle du profil invité de cet appareil
+    const { getAccessToken } = await import('./auth');
+    const token = await getAccessToken();
+    const r = token
+      ? await fetch(`${HTTP_URL}/progress/me`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+      : await fetch(`${HTTP_URL}/progress/${getProfileId()}`, { cache: 'no-store' });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }

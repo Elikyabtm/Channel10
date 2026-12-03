@@ -4,6 +4,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { isProfileId, isRoomCode } from '@channel10/shared';
 import { GameRoom } from './rooms/GameRoom';
 import { progress } from './progress';
+import { accountKey, accountsEnabled, bearer, verifyAccessToken } from './auth';
 
 const PORT = Number(process.env.PORT || 2567);
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -12,8 +13,21 @@ function cors(req: http.IncomingMessage, res: http.ServerResponse) {
   const origin = req.headers.origin;
   if (origin && (ALLOWED.length === 0 || ALLOWED.includes(origin))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Vary', 'Origin');
   }
+}
+
+function json(res: http.ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req: http.IncomingMessage, max = 2048): Promise<unknown> {
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (raw.length > max) throw new Error('corps trop long'); }
+  try { return JSON.parse(raw || '{}'); } catch { return null; }
 }
 
 /** Petites routes HTTP en plus du matchmaking Colyseus. */
@@ -27,8 +41,30 @@ async function routes(req: http.IncomingMessage, res: http.ServerResponse): Prom
       rooms: (await matchMaker.query({})).length,
       // version déployée (commit fourni par Railway) et fonctions gérées : diagnostic d'un serveur pas à jour
       version: (process.env.RAILWAY_GIT_COMMIT_SHA ?? 'local').slice(0, 7),
-      features: ['solo'],
+      features: accountsEnabled() ? ['solo', 'checkpoint', 'accounts'] : ['solo', 'checkpoint'],
     }));
+    return true;
+  }
+  // préflight CORS des routes de progression (en-tête Authorization)
+  if (req.method === 'OPTIONS' && url.pathname.startsWith('/progress')) {
+    cors(req, res); res.writeHead(204); res.end(); return true;
+  }
+  // progression du compte connecté
+  if (url.pathname === '/progress/me' && req.method === 'GET') {
+    cors(req, res);
+    const account = await verifyAccessToken(bearer(req.headers.authorization));
+    if (!account) { json(res, 401, { error: 'Non connecté' }); return true; }
+    json(res, 200, progress.get(accountKey(account)));
+    return true;
+  }
+  // rattacher la progression invitée de cet appareil au compte connecté
+  if (url.pathname === '/progress/claim' && req.method === 'POST') {
+    cors(req, res);
+    const account = await verifyAccessToken(bearer(req.headers.authorization));
+    if (!account) { json(res, 401, { error: 'Non connecté' }); return true; }
+    const body = await readBody(req).catch(() => null) as { profileId?: unknown } | null;
+    if (!body || !isProfileId(body.profileId)) { json(res, 400, { error: 'profileId invalide' }); return true; }
+    json(res, 200, await progress.merge(body.profileId, accountKey(account)));
     return true;
   }
   const pm = url.pathname.match(/^\/progress\/([^/]+)$/);

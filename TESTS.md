@@ -9,9 +9,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
-| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **17 / 17** |
-| Navigateurs réels, serveurs de dev | `npm run test:e2e` | **9 / 9** |
-| Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** |
+| Serveur Colyseus, vrais clients, comptes | `npm test -w @channel10/server` | **23 / 23** |
+| Navigateurs réels, serveurs de dev, avec le faux Supabase | `npm run test:e2e` | **10 / 10** |
+| Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, test des comptes ignoré |
+| Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** (exécution précédente, avant les comptes) |
 
 ### Simulation (`packages/shared/test`)
 
@@ -70,11 +71,29 @@ Ce test a révélé deux défauts de niveau, corrigés :
   - une victoire solo enregistre le fragment.
 - **Navigateur :** menu « Solo », choix du personnage, « Jouer » qui démarre directement la partie (personnage conservé), déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
 
+### Comptes joueurs (`apps/server/test/accounts.test.ts`, navigateur)
+
+Un faux Supabase local répond comme l'API réelle (`/auth/v1/user`, `/auth/v1/token`, `/auth/v1/signup`). Aucun vrai projet Supabase n'a été utilisé.
+- **Serveur (6 tests) :**
+  - `/health` annonce `accounts` ;
+  - un jeton invalide est refusé à l'entrée du salon ;
+  - sans jeton, on joue en invité ;
+  - une victoire avec un compte est enregistrée sur le compte et lisible via `/progress/me` (401 sans jeton ou avec un faux) ;
+  - la progression invitée est fusionnée dans le compte, sans perte et de façon idempotente ;
+  - le jeton est mis en cache, sans appel Supabase à chaque requête.
+- **Navigateur :**
+  - création de compte (message de confirmation par e-mail) ;
+  - mauvais mot de passe (message en français) ;
+  - connexion, puis pseudo affiché dans le menu, progression du compte lue par le serveur ;
+  - partie solo lancée avec le compte, puis déconnexion.
+
 ### Robustesse réseau (`apps/server/test`)
 
 Un test d'un saut dans le navigateur échouait environ une fois sur cinq. Cause : quand la file d'entrées d'un joueur dépassait 8 entrées, ce qui arrive en rafale sur un réseau irrégulier, le serveur jetait les plus anciennes, et un appui bref (saut, E, F) pouvait disparaître.
 
 **Correction :** les appuis contenus dans une entrée jetée sont reportés sur la suivante. Un test serveur envoie 16 entrées d'un coup, avec le saut dans la première. Il échoue sans la correction et passe avec. Le test navigateur du saut est ensuite passé 6 fois sur 6.
+
+Ce test a ensuite échoué à chaque fois, sans régression du jeu. Le saut est variable : relâcher la touche tôt donne un petit saut. Or le test faisait un appui instantané, et le petit saut obtenu n'atteignait pas toujours les 60 px attendus. Le test tient maintenant Espace 250 ms, comme un joueur, et observe la hauteur à chaque image : 4 fois sur 4, puis dans la suite complète.
 
 ### Serveur (`apps/server/test`), avec de vrais clients `colyseus.js`
 
@@ -116,7 +135,8 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 - **Parcours complet prouvé dans la simulation, pas dans le navigateur.** Le test de parcours joue la simulation partagée, celle qu'exécute le serveur, mais sans réseau ni rendu. Dans le navigateur, les tests couvrent les déplacements synchronisés, la mort et la réapparition, la reconnexion et la latence, mais pas l'épisode entier.
 - **Difficulté non mesurée.** Le pilote joue « parfaitement ». Le parcours prouve qu'une solution existe, pas que l'épisode est agréable ou équilibré pour des humains. L'épisode n'a pas encore été joué de bout en bout par des humains.
 - **Rôles fixes à 3 et 4 joueurs.** Les joueurs 3 et 4 suivent l'équipe sans résoudre d'énigme. Le parcours prouve qu'ils ne bloquent pas la progression, pas que toutes les répartitions de rôles fonctionnent.
-- **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`) indexé par un identifiant anonyme stocké dans le navigateur. Pas de comptes ; Supabase n'est pas intégré.
+- **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`), indexé par l'identifiant invité ou par le compte.
+- **Comptes testés uniquement avec un faux Supabase.** Le comportement d'un vrai projet (e-mails de confirmation, limites d'envoi, expiration des jetons) n'a pas été vérifié. Pas de mot de passe oublié ni de connexion Google pour l'instant.
 - **Latence simulée.** Le test de latence passe par un proxy local ; aucune mesure sur un vrai réseau distant, ni avec perte de paquets.
 - **Rendu headless.** En headless, le rendu tourne vers 20 images/s, ce qui ne reflète pas la fluidité réelle. La simulation reste à pas fixe de 60 Hz quel que soit le taux d'affichage.
 - **Assets.**

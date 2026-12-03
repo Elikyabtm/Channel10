@@ -5,6 +5,7 @@ import {
   type AvatarId, type JoinOptions, type LobbyPlayer, type LobbyState, type ResultMessage,
 } from '@channel10/shared';
 import { progress } from '../progress';
+import { accountKey, verifyAccessToken, type Account } from '../auth';
 
 export const activeCodes = new Set<string>();
 export const MIN_PLAYERS_ENV = Math.max(1, Math.min(MAX_PLAYERS, Number(process.env.MIN_PLAYERS ?? 2)));
@@ -20,6 +21,8 @@ function makeCode() {
 
 interface Member extends LobbyPlayer {
   profileId: string | null;
+  /** compte vérifié (Supabase) : la progression lui est attribuée plutôt qu'au profil invité */
+  account: Account | null;
   queue: { seq: number; bits: number }[];
   lastQueuedSeq: number;
   lastBits: number;
@@ -84,7 +87,15 @@ export class GameRoom extends Room {
   onDispose() { activeCodes.delete(this.code); }
 
   /* -------------------------- connexion ----------------------------- */
-  onJoin(client: Client, options: JoinOptions = {}) {
+  /** Un jeton fourni doit être valide ; sans jeton, le joueur rejoint en invité. */
+  async onAuth(_client: Client, options: JoinOptions = {}) {
+    if (options.accessToken === undefined) return { account: null };
+    const account = await verifyAccessToken(options.accessToken);
+    if (!account) throw new Error('Session expirée : reconnectez-vous à votre compte.');
+    return { account };
+  }
+
+  onJoin(client: Client, options: JoinOptions = {}, auth?: { account: Account | null }) {
     if (this.phase !== 'lobby') throw new Error('Partie déjà lancée');
     if (this.members.size >= this.maxPlayers) throw new Error(this.solo ? 'Partie solo' : 'Salon complet');
     const used = new Set([...this.members.values()].map((m) => m.slot));
@@ -92,6 +103,7 @@ export class GameRoom extends Room {
     const m: Member = {
       id: client.sessionId, name: sanitizeName(options.name), avatar: null, ready: false, connected: true, slot,
       profileId: isProfileId(options.profileId) ? options.profileId : null,
+      account: auth?.account ?? null,
       queue: [], lastQueuedSeq: 0, lastBits: 0, missing: 0, msgWindowStart: Date.now(), msgCount: 0, violations: 0,
     };
     // avatar libre attribué par défaut
@@ -280,7 +292,7 @@ export class GameRoom extends Room {
     const result: ResultMessage = {
       episode: this.episodeNumber, stars: w.stats.stars, time: Math.round(w.stats.ticks * DT), deaths: w.stats.deaths, wipes: w.stats.wipes, fragment: this.episodeNumber,
     };
-    const profiles = [...this.members.values()].map((m) => m.profileId).filter((x): x is string => !!x);
+    const profiles = [...this.members.values()].map((m) => (m.account ? accountKey(m.account) : m.profileId)).filter((x): x is string => !!x);
     await progress.recordVictory(profiles, this.episodeNumber, result.stars, result.time);
     this.broadcast(MSG.result, result);
     this.clock.setTimeout(() => { if (this.phase === 'playing') { this.phase = 'results'; this.broadcastLobby(); } }, 2500);

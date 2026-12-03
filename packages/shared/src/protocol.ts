@@ -43,7 +43,14 @@ export interface LobbyState {
   solo: boolean;
 }
 
-export interface JoinOptions { name?: string; profileId?: string; /** à la création uniquement */ solo?: boolean }
+export interface JoinOptions {
+  name?: string;
+  profileId?: string;
+  /** à la création uniquement */
+  solo?: boolean;
+  /** jeton d'accès Supabase d'un joueur connecté (vérifié par le serveur) */
+  accessToken?: string;
+}
 
 export interface ResultMessage {
   episode: number;

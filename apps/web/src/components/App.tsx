@@ -6,10 +6,10 @@ import { getName, setName } from '@/lib/profile';
 import { Tv } from './Tv';
 import { Logo } from './Logo';
 import { MainMenu } from './MainMenu';
-import { CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, SoloScreen, TrainingSetup } from './Screens';
+import { AccountScreen, CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, SoloScreen, TrainingSetup } from './Screens';
 import { GameView } from './GameView';
 
-type Screen = 'boot' | 'menu' | 'solo' | 'launch' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline';
+type Screen = 'boot' | 'menu' | 'solo' | 'launch' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline' | 'account';
 
 export default function App() {
   const netRef = useRef<NetSession | null>(null);
@@ -46,7 +46,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setScreen((s) => (['solo', 'multi', 'episodes', 'options', 'credits', 'training'].includes(s) ? 'menu' : s));
+      setScreen((s) => (['solo', 'multi', 'episodes', 'options', 'credits', 'training', 'account'].includes(s) ? 'menu' : s));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -102,6 +102,7 @@ export default function App() {
       {screen === 'lobby' && lobby && <LobbyScreen net={net} lobby={lobby} leave={leave} />}
       {screen === 'lobby' && !lobby && <p>Connexion au salon…</p>}
       {screen === 'episodes' && <EpisodesScreen back={() => setScreen('menu')} />}
+      {screen === 'account' && <AccountScreen back={() => setScreen('menu')} />}
       {screen === 'options' && <OptionsScreen back={() => setScreen('menu')} />}
       {screen === 'credits' && <CreditsScreen back={() => setScreen('menu')} />}
       {screen === 'training' && <TrainingSetup back={() => setScreen('menu')} start={(a) => { setTrainingAvatar(a); setScreen('offline'); }} />}

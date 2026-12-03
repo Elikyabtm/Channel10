@@ -242,3 +242,8 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .tv-static, .logo, .glitch, .zone-card, .logo .flicker { animation: none !important; }
 }
+.muted { color: var(--muted); font-size: 14px; }
+.tabs { display: flex; gap: 6px; background: rgba(0,0,0,.25); border-radius: 999px; padding: 4px; }
+.tab { flex: 1; border: 0; border-radius: 999px; padding: 8px 12px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.tab.on { background: #3a2563; color: #fff; }
+.tab:focus-visible { outline: 2px solid #e4d4ff; }

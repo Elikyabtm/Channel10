@@ -33,6 +33,26 @@ export class ProgressStore {
     return this.data[profileId] ?? { fragments: [], episodes: {} };
   }
 
+  /**
+   * Rattache la progression d'un profil invité à un compte (connexion depuis cet appareil).
+   * Fusion sans perte : union des fragments, meilleures étoiles, meilleur temps. Idempotente.
+   */
+  async merge(fromId: string, toId: string) {
+    const from = this.data[fromId];
+    if (!from || fromId === toId) return this.get(toId);
+    const to = this.data[toId] ?? { fragments: [], episodes: {} };
+    to.fragments = [...new Set([...to.fragments, ...from.fragments])].sort((a, b) => a - b);
+    for (const [ep, r] of Object.entries(from.episodes)) {
+      const cur = to.episodes[ep];
+      to.episodes[ep] = cur
+        ? { stars: Math.max(cur.stars, r.stars), bestTime: Math.min(cur.bestTime, r.bestTime), completedAt: cur.completedAt > r.completedAt ? cur.completedAt : r.completedAt }
+        : { ...r };
+    }
+    this.data[toId] = to;
+    await this.flush();
+    return to;
+  }
+
   /** Enregistre une victoire validée par le serveur. */
   async recordVictory(profileIds: string[], episode: number, stars: number, timeS: number) {
     const now = new Date().toISOString();

@@ -1,7 +1,8 @@
 'use client';
 import { Client, type Room } from 'colyseus.js';
-import { MSG, type LobbyState, type ResultMessage, type Snapshot } from '@channel10/shared';
+import { MSG, type JoinOptions, type LobbyState, type ResultMessage, type Snapshot } from '@channel10/shared';
 import { SERVER_URL, getName, getProfileId } from './profile';
+import { getAccessToken } from './auth';
 
 type Listener<T> = (v: T) => void;
 
@@ -30,11 +31,16 @@ export class NetSession {
 
   async create(solo = false) {
     this.setStatus('connecting');
-    return this.attach(await this.client.create('channel10', { name: getName(), profileId: getProfileId(), solo }));
+    return this.attach(await this.client.create('channel10', await this.joinOptions({ solo })));
   }
   async join(code: string) {
     this.setStatus('connecting');
-    return this.attach(await this.client.joinById(code.trim().toUpperCase(), { name: getName(), profileId: getProfileId() }));
+    return this.attach(await this.client.joinById(code.trim().toUpperCase(), await this.joinOptions({})));
+  }
+  /** Pseudo, profil invité et, si le joueur est connecté, son jeton de compte (vérifié par le serveur). */
+  private async joinOptions(extra: JoinOptions): Promise<JoinOptions> {
+    const accessToken = await getAccessToken();
+    return { name: getName(), profileId: getProfileId(), ...extra, ...(accessToken ? { accessToken } : {}) };
   }
   /** Tente de reprendre un salon après rechargement de la page. */
   async resume(): Promise<boolean> {
