@@ -137,7 +137,7 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 - **Difficulté non mesurée.** Le pilote joue « parfaitement ». Le parcours prouve qu'une solution existe, pas que l'épisode est agréable ou équilibré pour des humains. L'épisode n'a pas encore été joué de bout en bout par des humains.
 - **Rôles fixes à 3 et 4 joueurs.** Les joueurs 3 et 4 suivent l'équipe sans résoudre d'énigme. Le parcours prouve qu'ils ne bloquent pas la progression, pas que toutes les répartitions de rôles fonctionnent.
 - **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`), indexé par l'identifiant invité ou par le compte.
-- **Comptes testés uniquement avec un faux Supabase.** Le comportement d'un vrai projet n'a pas été vérifié : envoi réel des e-mails, limites d'envoi, expiration des jetons. Pas de connexion Google pour l'instant.
+- **Comptes : tests automatiques avec un faux Supabase uniquement.** Le propriétaire du projet a activé un vrai projet Supabase, avec l'envoi d'e-mails par Brevo, et a confirmé le 3 décembre 2026 que « tout fonctionne ». Aucun test automatisé n'a tourné contre ce vrai projet : le réseau de développement ne peut pas l'atteindre. Les limites d'envoi et l'expiration des jetons n'ont donc pas été vérifiées. Pas de connexion Google pour l'instant.
 - **Latence simulée.** Le test de latence passe par un proxy local ; aucune mesure sur un vrai réseau distant, ni avec perte de paquets.
 - **Rendu headless.** En headless, le rendu tourne vers 20 images/s, ce qui ne reflète pas la fluidité réelle. La simulation reste à pas fixe de 60 Hz quel que soit le taux d'affichage.
 - **Assets.**
