@@ -10,8 +10,8 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
 | Serveur Colyseus, vrais clients, comptes | `npm test -w @channel10/server` | **23 / 23** |
-| Navigateurs réels, tests des comptes, avec le faux Supabase | `npm run test:e2e -- --only="faux Supabase"` | **2 / 2** |
-| Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, avec le faux Supabase (nouvelle interface) | `npm run test:e2e` | **11 / 11** |
+| Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, 2 tests des comptes ignorés (exécution précédente, ancienne interface) |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** (exécution précédente, avant les comptes) |
 
 ### Simulation (`packages/shared/test`)
@@ -127,6 +127,8 @@ Ce test a ensuite échoué à chaque fois, sans régression du jeu. Le saut est 
 5. Messages forgés depuis la console du navigateur : la zone et la phase sont inchangées, aucun fragment n'est enregistré.
 6. Partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, « Revenir au dernier checkpoint » (le serveur replace le joueur), retour à l'accueil.
 7. Entraînement hors ligne (outil de développement `?dev=1`) : déplacement aux flèches, pause.
+
+Contrôle visuel de l'interface façon streaming : captures en 1440 × 900 et en téléphone 390 × 844 de l'accueil, des rangées, de la fenêtre d'épisode, de « Qui joue ? », des pages Épisodes et Multijoueur, du salon et du compte. Aucune erreur dans la console.
 
 Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifier le terrain, les props, les échelles, la herse, la glace, les ennemis, l'obscurité du souterrain et le front de glace de la poursuite.
 

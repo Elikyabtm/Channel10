@@ -1,6 +1,6 @@
 # CHANNEL 10
 
-Jeu de plateforme 2D cartoon, **en solo ou en coopération en ligne de 2 à 4 joueurs**. Le jeu complet tient dans une télévision rétro ; chaque épisode est une chaîne.
+Jeu de plateforme 2D cartoon, **en solo ou en coopération en ligne de 2 à 4 joueurs**. L'interface reprend les codes d'une plateforme de streaming ; chaque épisode est une chaîne.
 Épisode 1 jouable : **Winter is Coming** (6 zones). Épisodes 2 à 10 : affichés « à venir », verrouillés.
 
 ## Architecture
@@ -22,7 +22,14 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
 
-**Menu.** Solo · Multijoueur · Épisodes · Compte · Options · Crédits.
+**Interface.** Accueil façon plateforme de streaming :
+- barre du haut : Accueil, Épisodes, Multijoueur, Options, Compte ;
+- grande bannière de l'épisode à la une (« Jouer en solo », « Jouer à plusieurs », « Plus d'infos ») ;
+- rangées « Les 10 chaînes » (classement), zones de l'épisode 1 et héros ;
+- fenêtre d'épisode : résumé, record et liste des zones ;
+- solo : écran « Qui joue ? » (choix du héros, puis pseudo).
+
+Les textes des épisodes sont dans `apps/web/src/lib/catalog.ts`. Tant que les visuels définitifs manquent, l'épisode 1 utilise un décor du jeu et les autres un dégradé. Pour ajouter une image : la déposer dans `apps/web/public/assets/ui/` (par exemple `ep02-affiche.png`) et l'inscrire dans `UI_ART`.
 
 **Solo.** « Solo » : pseudo et personnage sur un seul écran, puis « Jouer ». La partie démarre directement, sans salon : le client crée un salon d'un seul joueur et le lance aussitôt. Ce salon solo est privé : personne ne peut le rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
 - Le monde reçoit l'interrupteur virtuel `$solo` (`SOLO_SWITCH`), et les niveaux s'en servent dans leurs conditions pour leurs variantes solo, par exemple `active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }`.

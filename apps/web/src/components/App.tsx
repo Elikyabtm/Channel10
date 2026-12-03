@@ -4,10 +4,10 @@ import { MSG, type AvatarId, type LobbyState } from '@channel10/shared';
 import { NetSession } from '@/lib/net';
 import { getName, setName } from '@/lib/profile';
 import { initAuth, useRecovery } from '@/lib/auth';
-import { Tv } from './Tv';
 import { Logo } from './Logo';
-import { MainMenu } from './MainMenu';
-import { AccountScreen, CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, SoloScreen, TrainingSetup } from './Screens';
+import { Shell, type Nav } from './Shell';
+import { EpisodesGrid, Home } from './Home';
+import { AccountScreen, CreditsScreen, LobbyScreen, MultiScreen, OptionsScreen, SoloScreen, TrainingSetup } from './Screens';
 import { GameView } from './GameView';
 
 type Screen = 'boot' | 'menu' | 'solo' | 'launch' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline' | 'account';
@@ -89,27 +89,36 @@ export default function App() {
     const previewZone = q.get('dev') === '1' && q.get('zone') !== null ? Number(q.get('zone')) : undefined;
     return <GameView mode="offline" avatar={trainingAvatar} name={getName() || 'Vous'} previewZone={previewZone} onExit={() => setScreen('menu')} />;
   }
+  if (screen === 'boot') {
+    return (
+      <div className="intro" aria-busy="true">
+        <Logo />
+        <p className="sr-only">Chargement…</p>
+      </div>
+    );
+  }
+  // navigation par la barre du haut ; quitter un salon passe par leave()
+  const go = (s: Nav) => {
+    const target: Screen = s === 'home' ? 'menu' : s;
+    if (screen === 'lobby') void leave().then(() => setScreen(target));
+    else setScreen(target);
+  };
+  const current = screen === 'menu' ? 'home' : screen === 'lobby' ? 'multi' : screen;
+  const toMenu = () => setScreen('menu');
   return (
-    <Tv channel={screen === 'lobby' ? (lobby?.code ?? '10') : '10'}>
+    <Shell current={current} go={go} dev={devMode} bare={screen !== 'menu' && screen !== 'episodes'}>
       {toast && <div className="toast" role="alert">{toast}</div>}
-      {screen === 'boot' && (
-        <div style={{ textAlign: 'center' }}>
-          <Logo />
-          <div className="progress" style={{ margin: '18px auto 0' }}><i style={{ width: '100%', transition: 'width 1.2s' }} /></div>
-          <p>Chargement…</p>
-        </div>
-      )}
-      {screen === 'menu' && <MainMenu go={(s) => setScreen(s as Screen)} dev={devMode} />}
-      {screen === 'solo' && <SoloScreen start={startSolo} back={() => setScreen('menu')} />}
-      {screen === 'launch' && <p>Lancement de la partie…</p>}
-      {screen === 'multi' && <MultiScreen net={net} onJoined={() => setScreen('lobby')} back={() => setScreen('menu')} />}
+      {screen === 'menu' && <Home onSolo={() => setScreen('solo')} onMulti={() => setScreen('multi')} />}
+      {screen === 'episodes' && <EpisodesGrid onSolo={() => setScreen('solo')} onMulti={() => setScreen('multi')} />}
+      {screen === 'solo' && <SoloScreen start={startSolo} back={toMenu} />}
+      {screen === 'launch' && <p className="center-msg">Lancement de la partie…</p>}
+      {screen === 'multi' && <MultiScreen net={net} onJoined={() => setScreen('lobby')} back={toMenu} />}
       {screen === 'lobby' && lobby && <LobbyScreen net={net} lobby={lobby} leave={leave} />}
-      {screen === 'lobby' && !lobby && <p>Connexion au salon…</p>}
-      {screen === 'episodes' && <EpisodesScreen back={() => setScreen('menu')} />}
-      {screen === 'account' && <AccountScreen back={() => setScreen('menu')} />}
-      {screen === 'options' && <OptionsScreen back={() => setScreen('menu')} />}
-      {screen === 'credits' && <CreditsScreen back={() => setScreen('menu')} />}
-      {screen === 'training' && <TrainingSetup back={() => setScreen('menu')} start={(a) => { setTrainingAvatar(a); setScreen('offline'); }} />}
-    </Tv>
+      {screen === 'lobby' && !lobby && <p className="center-msg">Connexion au salon…</p>}
+      {screen === 'account' && <AccountScreen back={toMenu} />}
+      {screen === 'options' && <OptionsScreen back={toMenu} />}
+      {screen === 'credits' && <CreditsScreen back={toMenu} />}
+      {screen === 'training' && <TrainingSetup back={toMenu} start={(a) => { setTrainingAvatar(a); setScreen('offline'); }} />}
+    </Shell>
   );
 }

@@ -31,10 +31,10 @@ Quatre amis (Aya, Naïl, Léa, Tom) sont aspirés dans une télévision. Ils doi
   - ennemis : loups, squelettes, guerriers de glace ;
   - checkpoints.
 - Mode solo, multijoueur en ligne avec salons privés à code, et comptes joueurs facultatifs (e-mail, mot de passe oublié).
-- Interface actuelle : tout le menu est affiché dans une **télévision rétro** violette.
+- Interface actuelle : accueil **façon plateforme de streaming**, avec des visuels provisoires. Les images de la commande A les remplaceront.
 
 **Prochaines étapes :**
-1. Refaire l'interface (menus) **dans l'esprit d'une plateforme de streaming**.
+1. Remplacer les visuels provisoires de l'interface par les images de la commande A.
 2. Créer l'épisode 2, **Bella Ciao** (braquage).
 
 ---

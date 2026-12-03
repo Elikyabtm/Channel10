@@ -51,7 +51,7 @@ async function newPlayer(browser, name, latency = 0) {
     url = `${BASE}/?server=ws://localhost:${proxyPort}`;
   }
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('menuitem', { name: /Multijoueur/ }).click({ timeout: 15000 });
+  await nav(page, 'Multijoueur').click({ timeout: 15000 });
   await page.getByLabel('Pseudo').fill(name);
   return { ctx, page, name, errors };
 }
@@ -96,6 +96,8 @@ async function teardown(players) { for (const p of players) await p.ctx.close().
 
 async function hold(page, key, ms) { await page.keyboard.down(key); await sleep(ms); await page.keyboard.up(key); }
 
+/** Lien de la barre de navigation. */
+const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true });
 const SKIP = Symbol('ignoré');
 const skipped = [];
 async function test(name, f) {
@@ -215,9 +217,9 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
   page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
   try {
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('menuitem', { name: /Solo/ }).click({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Jouer en solo' }).first().click({ timeout: 15000 });
     await page.getByLabel('Pseudo').fill('Solitaire');
-    await page.getByRole('button', { name: 'Avatar suivant' }).click(); // changer de personnage (Naïl)
+    await page.getByRole('radio', { name: 'Naïl' }).click(); // « Qui joue ? » : choisir Naïl
     await page.getByRole('button', { name: 'Jouer' }).click(); // la partie démarre directement, sans salon
     await until(async () => (await state(p))?.players.length === 1, 30000, 'jeu solo chargé');
     const avatar = await page.evaluate(() => window.__c10.ctrl.lastRenderState.players[0].avatar);
@@ -236,7 +238,7 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
     await until(async () => (await state(p)).players[0].x < x0 + 40, 5000, 'retour au checkpoint validé par le serveur');
     await p.page.getByRole('button', { name: /Menu pause/ }).click();
     await p.page.getByRole('menuitem', { name: /accueil/ }).click();
-    await p.page.getByRole('menuitem', { name: /Multijoueur/ }).waitFor({ timeout: 8000 });
+    await nav(p.page, 'Multijoueur').waitFor({ timeout: 8000 });
     assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
   } finally { await p.ctx.close(); }
 });
@@ -250,7 +252,7 @@ await test('compte joueur : création, connexion, partie avec le compte, déconn
   page.on('pageerror', (e) => errors.push(e.message));
   try {
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('menuitem', { name: /Compte/ }).click({ timeout: 15000 });
+    await page.getByRole('button', { name: /^Compte/ }).click({ timeout: 15000 });
     // création : Supabase exige la confirmation de l'adresse
     await page.getByRole('tab', { name: 'Créer un compte' }).click();
     await page.getByLabel('Pseudo').fill('Nouveau');
@@ -276,15 +278,15 @@ await test('compte joueur : création, connexion, partie avec le compte, déconn
     }, SERVER.origin);
     assert(status === 200, `progression du compte lisible (${status})`);
     await page.getByRole('button', { name: /Retour/ }).click();
-    await page.getByRole('menuitem', { name: /Connecté : Testeur/ }).waitFor();
+    await page.getByRole('button', { name: /connecté en tant que Testeur/ }).waitFor();
     // une partie solo démarre avec le compte (jeton vérifié par le serveur à la connexion)
-    await page.getByRole('menuitem', { name: /Solo/ }).click();
+    await page.getByRole('button', { name: 'Jouer en solo' }).first().click();
     await page.getByRole('button', { name: 'Jouer' }).click();
     await until(async () => (await state({ page }))?.players.length === 1, 30000, 'partie lancée avec le compte');
     await page.getByRole('button', { name: /Menu pause/ }).click();
     await page.getByRole('menuitem', { name: /accueil/ }).click();
     // déconnexion
-    await page.getByRole('menuitem', { name: /Compte/ }).click();
+    await page.getByRole('button', { name: /^Compte/ }).click();
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
     await page.getByRole('tab', { name: 'Se connecter' }).waitFor({ timeout: 8000 });
     assert(errors.length === 0, `erreurs : ${errors.join(' | ')}`);
@@ -302,7 +304,7 @@ await test('mot de passe oublié : e-mail, lien, nouveau mot de passe, connexion
   page.on('pageerror', (e) => errors.push(e.message));
   try {
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('menuitem', { name: /Compte/ }).click({ timeout: 15000 });
+    await page.getByRole('button', { name: /^Compte/ }).click({ timeout: 15000 });
     await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
     await page.getByLabel('E-mail').fill('oubli@channel10.dev');
     await page.getByRole('button', { name: 'Recevoir le lien' }).click();
@@ -341,7 +343,7 @@ await test('entraînement hors ligne (outil de développement ?dev=1)', async ()
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/?dev=1`);
-  await page.getByRole('menuitem', { name: /Entraînement/ }).click({ timeout: 15000 });
+  await nav(page, 'Entraînement').click({ timeout: 15000 });
   await page.getByRole('menuitem', { name: /Commencer/ }).click();
   const p = { page };
   await until(async () => (await state(p))?.players.length === 1, 30000, 'entraînement chargé');

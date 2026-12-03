@@ -1,8 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { Logo } from './Logo';
 import { sfx } from '@/lib/audio';
-import { useAccount } from '@/lib/auth';
 
 export interface MenuItem { label: string; sub?: string; onSelect: () => void; disabled?: boolean }
 
@@ -24,24 +22,5 @@ export function VMenu({ items }: { items: MenuItem[] }) {
         </button>
       ))}
     </div>
-  );
-}
-
-export function MainMenu({ go, dev = false }: { go: (s: string) => void; dev?: boolean }) {
-  const account = useAccount();
-  return (
-    <>
-      <Logo />
-      <VMenu items={[
-        { label: 'Solo', sub: 'Jouer seul', onSelect: () => go('solo') },
-        { label: 'Multijoueur', sub: 'Créer ou rejoindre un salon (2 à 4)', onSelect: () => go('multi') },
-        // outil de développement (?dev=1) : parcours hors ligne et aperçu des zones
-        ...(dev ? [{ label: 'Entraînement', sub: 'Hors ligne · développement', onSelect: () => go('training') }] : []),
-        { label: 'Épisodes', onSelect: () => go('episodes') },
-        { label: 'Compte', sub: account ? `Connecté : ${account.pseudo || account.email}` : 'Facultatif · garder sa progression', onSelect: () => go('account') },
-        { label: 'Options', onSelect: () => go('options') },
-        { label: 'Crédits', onSelect: () => go('credits') },
-      ]} />
-    </>
   );
 }

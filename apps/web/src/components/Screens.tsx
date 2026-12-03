@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { AVATARS, EPISODES, MSG, type AvatarId, type LobbyState } from '@channel10/shared';
-import { AvatarCard } from './AvatarCard';
+import { AvatarCard, portrait } from './AvatarCard';
 import { Logo } from './Logo';
 import { VMenu } from './MainMenu';
 import type { NetSession } from '@/lib/net';
@@ -48,15 +48,14 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
   );
 }
 
-/* -------------------------------------------------------------- Solo */
-/** Solo : pseudo + personnage, puis la partie démarre directement (pas de salon). */
+/* -------------------------------------------------------------- Solo : « Qui joue ? » */
+/** Solo : choix du héros façon profils de streaming, pseudo, puis la partie démarre directement. */
 export function SoloScreen({ start, back }: { start: (name: string, avatar: AvatarId) => Promise<void>; back: () => void }) {
   const [name, setN] = useState('');
-  const [i, setI] = useState(0);
+  const [a, setA] = useState<AvatarId>('aya');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { setN(getName()); }, []);
-  const a = AVATARS[i]!.id;
   const go = async () => {
     if (!name.trim()) { setErr('Choisissez un pseudo.'); return; }
     setBusy(true); setErr('');
@@ -64,25 +63,30 @@ export function SoloScreen({ start, back }: { start: (name: string, avatar: Avat
     catch (e) { setErr(String((e as Error)?.message ?? e)); setBusy(false); }
   };
   return (
-    <>
-      <h1 className="title">Solo</h1>
-      <p className="subtitle">Jouez seul : les obstacles coopératifs ont une variante solo.</p>
-      <div className="solo-setup">
-        <div style={{ width: 220 }}>
-          <AvatarCard slot={i} avatar={a} name={name || 'Vous'} me onPrev={() => setI((i + 3) % 4)} onNext={() => setI((i + 1) % 4)} />
-        </div>
-        <div className="panel" style={{ display: 'grid', gap: 16 }}>
-          <div className="field">
-            <label htmlFor="pseudo-solo">Pseudo</label>
-            <input id="pseudo-solo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') go(); }} placeholder="Votre pseudo" autoComplete="nickname" />
-          </div>
-          <button className="btn primary" disabled={busy} onClick={go}>{busy ? 'Lancement…' : 'Jouer'}</button>
-          <p className="error" role="alert">{err}</p>
-        </div>
+    <div className="who-plays">
+      <h1 className="who-title">Qui joue ?</h1>
+      <div className="profiles" role="radiogroup" aria-label="Personnage">
+        {AVATARS.map((x) => (
+          <button key={x.id} className={`profile${a === x.id ? ' on' : ''}`} role="radio" aria-checked={a === x.id}
+            style={{ ['--c' as string]: x.color }} onClick={() => { sfx.click(); setA(x.id); }}>
+            <span className="profile-pic">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={portrait(x.id)} alt="" />
+            </span>
+            <span className="profile-name">{x.name}</span>
+          </button>
+        ))}
       </div>
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
-    </>
+      <div className="who-form">
+        <label htmlFor="pseudo-solo" className="sr-only">Pseudo</label>
+        <input id="pseudo-solo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') go(); }} placeholder="Votre pseudo" autoComplete="nickname" />
+        <button className="cta play" disabled={busy} onClick={go}><span aria-hidden="true">▶</span> {busy ? 'Lancement…' : 'Jouer'}</button>
+      </div>
+      <p className="error" role="alert">{err}</p>
+      <p className="muted">Partie solo · les obstacles coopératifs ont une variante pour un joueur.</p>
+      <button className="btn ghost" onClick={back}>Retour à l&apos;accueil</button>
+    </div>
   );
 }
 
@@ -140,36 +144,6 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
       <p className="error" role="alert">{err || (copied ? '' : '')}</p>
       {copied && <p style={{ color: 'var(--ok)', margin: 0 }}>Code copié : partagez-le à vos amis.</p>}
       <button className="btn ghost back" onClick={leave}>{solo ? '◀ Retour' : '◀ Quitter le salon'}</button>
-    </>
-  );
-}
-
-/* -------------------------------------------------------------- Épisodes */
-export function EpisodesScreen({ back }: { back: () => void }) {
-  const [prog, setProg] = useState<ServerProgress | null>(null);
-  const [info, setInfo] = useState('Choisissez une chaîne. Les épisodes se jouent depuis un salon multijoueur.');
-  useEffect(() => { fetchProgress().then(setProg); }, []);
-  return (
-    <>
-      <div className="lobby-head"><Logo small /><h1 className="title" style={{ margin: 0 }}>Choix de l&apos;épisode</h1><span className="chip">💎 {prog?.fragments.length ?? 0} / 10 fragments</span></div>
-      <div className="channels">
-        {EPISODES.map((e) => {
-          const rec = prog?.episodes[e.number];
-          return (
-            <button key={e.number} className={`channel ${e.available ? 'unlocked' : 'locked'}`}
-              aria-label={`Épisode ${e.number} ${e.title}${e.available ? '' : ' (à venir)'}`}
-              onClick={() => setInfo(e.available ? `${e.title} — ${e.theme}. Créez un salon pour le jouer.` : `Épisode ${e.number} · ${e.title} — ${e.theme}. À venir : pas encore jouable.`)}>
-              <div className="thumb" style={{ backgroundImage: e.number === 1 ? 'url(/assets/ep01/backgrounds/06-wall.jpg)' : undefined }} />
-              <span className="num">{String(e.number).padStart(2, '0')}</span>
-              {rec && <span className="stars">{'★'.repeat(rec.stars)}</span>}
-              {!e.available && <span className="soon">À venir</span>}
-              <span className="name">{e.title}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="subtitle" style={{ marginTop: 14 }}>{info}</p>
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
     </>
   );
 }
