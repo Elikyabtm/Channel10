@@ -359,3 +359,8 @@ button { font-family: inherit; }
   .profile-pic { width: 38vw; max-width: 150px; }
   .top10-num { font-size: 110px; }
 }
+/* les rangées ne doivent pas prendre la largeur de leur contenu : sinon rien ne défile */
+.rows { grid-template-columns: minmax(0, 1fr); }
+.row-section, .row-wrap { min-width: 0; }
+.row-track { scroll-padding-inline: var(--gutter); }
+.row-arrow[hidden] { display: none; }

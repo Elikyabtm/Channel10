@@ -10,7 +10,8 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
 | Serveur Colyseus, vrais clients, comptes | `npm test -w @channel10/server` | **23 / 23** |
-| Navigateurs réels, serveurs de dev, avec le faux Supabase (nouvelle interface) | `npm run test:e2e` | **11 / 11** |
+| Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
+| Navigateurs réels, avec le faux Supabase (nouvelle interface, avant le test des carrousels) | `npm run test:e2e` | **11 / 11** |
 | Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, 2 tests des comptes ignorés (exécution précédente, ancienne interface) |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** (exécution précédente, avant les comptes) |
 
@@ -127,6 +128,8 @@ Ce test a ensuite échoué à chaque fois, sans régression du jeu. Le saut est 
 5. Messages forgés depuis la console du navigateur : la zone et la phase sont inchangées, aucun fragment n'est enregistré.
 6. Partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, « Revenir au dernier checkpoint » (le serveur replace le joueur), retour à l'accueil.
 7. Entraînement hors ligne (outil de développement `?dev=1`) : déplacement aux flèches, pause.
+
+**Carrousels de l'accueil.** Défaut signalé par le propriétaire du projet : les rangées ne défilaient pas. Chaque rangée prenait la largeur de toutes ses cartes (2657 px pour un écran de 1440 px), donc il n'y avait rien à faire défiler, et les cartes de droite étaient coupées. Corrigé, avec un test navigateur en 1440 px et en téléphone : flèches, trackpad ou glissement, ouverture et fermeture de la fenêtre d'épisode. Ce test échoue sans la correction.
 
 Contrôle visuel de l'interface façon streaming : captures en 1440 × 900 et en téléphone 390 × 844 de l'accueil, des rangées, de la fenêtre d'épisode, de « Qui joue ? », des pages Épisodes et Multijoueur, du salon et du compte. Aucune erreur dans la console.
 

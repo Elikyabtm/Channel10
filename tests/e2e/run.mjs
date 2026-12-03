@@ -339,6 +339,36 @@ await test('mot de passe oublié : e-mail, lien, nouveau mot de passe, connexion
   } finally { await ctx.close(); }
 });
 
+await test('accueil : les carrousels défilent (flèches, trackpad) et la fenêtre d\'épisode s\'ouvre', async () => {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+      await nav(page, 'Accueil').waitFor({ timeout: 15000 });
+      const track = page.locator('.row-track').first();
+      const fits = await track.evaluate((t) => t.clientWidth <= window.innerWidth);
+      assert(fits, `la rangée ne doit pas dépasser l'écran (${w} px)`);
+      const left = () => track.evaluate((t) => t.scrollLeft);
+      if (w > 600) {
+        const right = page.getByRole('button', { name: 'Les 10 chaînes : défiler vers la droite' });
+        await track.hover(); await right.click();
+        await until(async () => (await left()) > 300, 3000, 'défilement par la flèche');
+        await page.getByRole('button', { name: 'Les 10 chaînes : défiler vers la gauche' }).click();
+        await until(async () => (await left()) < 5, 3000, 'retour au début');
+      }
+      await track.scrollIntoViewIfNeeded();
+      const box = await track.boundingBox();
+      await page.mouse.move(box.x + 150, box.y + 80); await page.mouse.wheel(400, 0);
+      await until(async () => (await left()) > 100, 3000, 'défilement au trackpad / au doigt');
+      await page.getByRole('button', { name: /Épisode 2 : Bella Ciao/ }).click();
+      await page.getByRole('dialog').getByText('Bientôt disponible').waitFor({ timeout: 3000 });
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
+    } finally { await ctx.close(); }
+  }
+});
+
 await test('entraînement hors ligne (outil de développement ?dev=1)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();

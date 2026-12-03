@@ -18,14 +18,25 @@ export function useProgress() {
 /** Rangée horizontale défilante avec flèches (souris) ; au clavier, Tab parcourt les cartes. */
 function Row({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  // flèches affichées seulement s'il reste quelque chose à faire défiler de ce côté
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update); ro.observe(el);
+    return () => { el.removeEventListener('scroll', update); ro.disconnect(); };
+  }, []);
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
     <section className="row-section" aria-labelledby={id}>
       <h2 className="row-title" id={id}>{title}</h2>
       <div className="row-wrap">
-        <button className="row-arrow left" aria-label={`${title} : défiler vers la gauche`} onClick={() => scroll(-1)}>‹</button>
+        <button className="row-arrow left" hidden={!edges.left} aria-label={`${title} : défiler vers la gauche`} onClick={() => scroll(-1)}>‹</button>
         <div className="row-track" ref={ref}>{children}</div>
-        <button className="row-arrow right" aria-label={`${title} : défiler vers la droite`} onClick={() => scroll(1)}>›</button>
+        <button className="row-arrow right" hidden={!edges.right} aria-label={`${title} : défiler vers la droite`} onClick={() => scroll(1)}>›</button>
       </div>
     </section>
   );
