@@ -85,9 +85,11 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 > Aucun déploiement n'a été réalisé dans cette session. Les étapes ci-dessous sont la marche à suivre ; elles n'ont pas été vérifiées sur Vercel ni Railway.
 
 **Serveur → Railway** (service Node persistant, jamais une fonction Vercel) :
-- Build : `npm install && npm run build -w @channel10/server`
+- Réglages à saisir dans l'interface Railway (Settings du service ; Root Directory vide)
+- Build : `npm run build -w @channel10/server`
 - Start : `npm start -w @channel10/server`
-- Variables (voir `apps/server/.env.example`) : `PORT` (fourni par Railway), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
+- Healthcheck Path : `/health` ; Serverless désactivé (les parties WebSocket doivent rester ouvertes)
+- Variables (voir `apps/server/.env.example`) : `PORT=8080` (même port que celui du domaine public), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
 - Contrôle : `GET /health` renvoie `{"ok":true,…}`.
 
 **Client → Vercel** :
