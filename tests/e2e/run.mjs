@@ -51,7 +51,7 @@ async function newPlayer(browser, name, latency = 0) {
     url = `${BASE}/?server=ws://localhost:${proxyPort}`;
   }
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('menuitem', { name: /Jouer/ }).click({ timeout: 15000 });
+  await page.getByRole('menuitem', { name: /Multijoueur/ }).click({ timeout: 15000 });
   await page.getByLabel('Pseudo').fill(name);
   return { ctx, page, name, errors };
 }
@@ -129,7 +129,9 @@ await test('saut (Espace) et chute dans le vide : mort puis réapparition au poi
   try {
     const [a] = players;
     const me = (await state(a)).me;
-    const y0 = (await state(a)).players.find((p) => p.id === me).y;
+    // attendre que le personnage soit posé (il peut encore tomber au point d'apparition)
+    let y0 = -1;
+    await until(async () => { const y = (await state(a)).players.find((p) => p.id === me).y; const ok = Math.abs(y - y0) < 0.5; y0 = y; await sleep(150); return ok; }, 5000, 'personnage posé');
     await a.page.keyboard.press('Space');
     await until(async () => (await state(a)).players.find((p) => p.id === me).y < y0 - 60, 3000, 'saut visible');
     await sleep(800);
@@ -198,9 +200,16 @@ await test('triche : messages forgés depuis la console sans effet sur la progre
 });
 
 await test('partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour accueil', async () => {
-  const p = await newPlayer(browser, 'Solitaire');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const p = { ctx, page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
   try {
-    await p.page.getByRole('button', { name: 'Partie solo' }).click();
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('menuitem', { name: /Solo/ }).click({ timeout: 15000 });
+    await page.getByLabel('Pseudo').fill('Solitaire');
+    await page.getByRole('button', { name: 'Commencer' }).click();
     await p.page.getByRole('heading', { name: 'Partie solo' }).waitFor({ timeout: 10000 });
     await p.page.getByRole('button', { name: 'Lancer la partie' }).click();
     await until(async () => (await state(p))?.players.length === 1, 30000, 'jeu solo chargé');
@@ -214,15 +223,15 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
     assert(t1 === t2, `le serveur doit être figé pendant la pause (${t1} -> ${t2})`);
     await p.page.screenshot({ path: `${SHOTS}/solo-pause.png` });
     await p.page.getByRole('menuitem', { name: /accueil/ }).click();
-    await p.page.getByRole('menuitem', { name: /Jouer/ }).waitFor({ timeout: 8000 });
+    await p.page.getByRole('menuitem', { name: /Multijoueur/ }).waitFor({ timeout: 8000 });
     assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
   } finally { await p.ctx.close(); }
 });
 
-await test('entraînement solo hors ligne (phase 1)', async () => {
+await test('entraînement hors ligne (outil de développement ?dev=1)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/?dev=1`);
   await page.getByRole('menuitem', { name: /Entraînement/ }).click({ timeout: 15000 });
   await page.getByRole('menuitem', { name: /Commencer/ }).click();
   const p = { page };

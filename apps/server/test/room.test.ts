@@ -276,3 +276,22 @@ describe('partie solo', () => {
     await solo.room.leave();
   });
 });
+
+describe('robustesse réseau', () => {
+  it('un appui bref n\'est jamais perdu quand la file d\'entrées déborde (rafale réseau)', async () => {
+    const { code, all } = await lobby(2);
+    await startGame(all);
+    const room = matchMaker.getLocalRoomById(code) as InstanceType<typeof GameRoom>;
+    const me = room.world!.players.get(all[0]!.room.sessionId)!;
+    await until(() => me.onGround);
+    const y0 = me.y;
+    // 16 entrées d'un coup (au-delà de la file de 8) : le saut est dans la toute première, qui sera jetée
+    const burst = [BTN.jump, ...Array(15).fill(0)];
+    for (let i = 0; i < burst.length; i += 8) all[0]!.room.send(MSG.input, [1 + i, ...burst.slice(i, i + 8)]);
+    let minY = y0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 800) { minY = Math.min(minY, me.y); await sleep(10); }
+    expect(minY).toBeLessThan(y0 - 60);
+    for (const p of all) await p.room.leave();
+  });
+});

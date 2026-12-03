@@ -9,7 +9,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **37 / 37** |
-| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **16 / 16** |
+| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **17 / 17** |
 | Navigateurs réels, serveurs de dev | `npm run test:e2e` | **9 / 9** |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** |
 
@@ -61,7 +61,13 @@ Ce test a révélé deux défauts de niveau, corrigés :
   - un salon normal refuse de démarrer seul ;
   - la pause fige la simulation ;
   - une victoire solo enregistre le fragment.
-- **Navigateur :** « Partie solo », lancement, déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
+- **Navigateur :** menu « Solo », lancement, déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
+
+### Robustesse réseau (`apps/server/test`)
+
+Un test d'un saut dans le navigateur échouait environ une fois sur cinq. Cause : quand la file d'entrées d'un joueur dépassait 8 entrées, ce qui arrive en rafale sur un réseau irrégulier, le serveur jetait les plus anciennes, et un appui bref (saut, E, F) pouvait disparaître.
+
+**Correction :** les appuis contenus dans une entrée jetée sont reportés sur la suivante. Un test serveur envoie 16 entrées d'un coup, avec le saut dans la première. Il échoue sans la correction et passe avec. Le test navigateur du saut est ensuite passé 6 fois sur 6.
 
 ### Serveur (`apps/server/test`), avec de vrais clients `colyseus.js`
 
@@ -92,7 +98,8 @@ Ce test a révélé deux défauts de niveau, corrigés :
    - positions convergentes entre clients (écart < 12 px) ;
    - 4 à 5 corrections de réconciliation sur le test.
 5. Messages forgés depuis la console du navigateur : la zone et la phase sont inchangées, aucun fragment n'est enregistré.
-6. Entraînement solo hors ligne : déplacement aux flèches, pause locale.
+6. Partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour à l'accueil.
+7. Entraînement hors ligne (outil de développement `?dev=1`) : déplacement aux flèches, pause.
 
 Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifier le terrain, les props, les échelles, la herse, la glace, les ennemis, l'obscurité du souterrain et le front de glace de la poursuite.
 

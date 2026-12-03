@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  AVATARS, CODE_ALPHABET, DT, EPISODES, INPUT_BATCH, MAX_INPUT_QUEUE, MAX_PLAYERS, MSG, RECONNECT_GRACE_S, SNAPSHOT_EVERY,
+  AVATARS, BTN, CODE_ALPHABET, DT, EPISODES, INPUT_BATCH, MAX_INPUT_QUEUE, MAX_PLAYERS, MSG, RECONNECT_GRACE_S, SNAPSHOT_EVERY,
   World, getEpisode, isAvatar, isProfileId, parseInputMessage, sanitizeName,
   type AvatarId, type JoinOptions, type LobbyPlayer, type LobbyState, type ResultMessage,
 } from '@channel10/shared';
@@ -244,6 +244,8 @@ export class GameRoom extends Room {
     while (m.queue.length > MAX_INPUT_QUEUE) {
       const dropped = m.queue.shift()!;
       if (p) p.lastSeq = dropped.seq;
+      // un appui bref (saut, E, F) contenu dans l'entrée jetée est reporté sur la suivante : il n'est jamais perdu
+      m.queue[0]!.bits |= dropped.bits & (BTN.jump | BTN.interact | BTN.help);
     }
   }
 

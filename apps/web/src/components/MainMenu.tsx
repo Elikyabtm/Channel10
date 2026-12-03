@@ -26,13 +26,15 @@ export function VMenu({ items }: { items: MenuItem[] }) {
   );
 }
 
-export function MainMenu({ go }: { go: (s: string) => void }) {
+export function MainMenu({ go, dev = false }: { go: (s: string) => void; dev?: boolean }) {
   return (
     <>
       <Logo />
       <VMenu items={[
-        { label: 'Jouer', sub: 'Créer ou rejoindre un salon (2 à 4)', onSelect: () => go('multi') },
-        { label: 'Entraînement', sub: 'Parcours solo hors ligne', onSelect: () => go('training') },
+        { label: 'Solo', sub: 'Jouer seul', onSelect: () => go('solo') },
+        { label: 'Multijoueur', sub: 'Créer ou rejoindre un salon (2 à 4)', onSelect: () => go('multi') },
+        // outil de développement (?dev=1) : parcours hors ligne et aperçu des zones
+        ...(dev ? [{ label: 'Entraînement', sub: 'Hors ligne · développement', onSelect: () => go('training') }] : []),
         { label: 'Épisodes', onSelect: () => go('episodes') },
         { label: 'Options', onSelect: () => go('options') },
         { label: 'Crédits', onSelect: () => go('credits') },

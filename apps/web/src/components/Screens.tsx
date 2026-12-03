@@ -9,7 +9,8 @@ import { fetchProgress, getName, getSettings, saveSettings, setName, type Server
 import { sfx } from '@/lib/audio';
 
 /* -------------------------------------------------------------- Multijoueur */
-export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined: () => void; back: () => void }) {
+/** Écran « Solo » (solo=true) ou « Multijoueur » : pseudo puis création / jonction d'un salon. */
+export function MultiScreen({ net, onJoined, back, solo = false }: { net: NetSession; onJoined: () => void; back: () => void; solo?: boolean }) {
   const [name, setN] = useState('');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -26,20 +27,27 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
   };
   return (
     <>
-      <h1 className="title">Jouer</h1>
-      <p className="subtitle">En solo, ou en coopération en ligne de 2 à 4 joueurs avec un salon privé</p>
+      <h1 className="title">{solo ? 'Solo' : 'Multijoueur'}</h1>
+      <p className="subtitle">{solo
+        ? 'Jouez seul : les obstacles coopératifs ont une variante solo.'
+        : 'Coopération en ligne de 2 à 4 joueurs · salon privé avec code'}</p>
       <div className="panel" style={{ display: 'grid', gap: 16, minWidth: 'min(460px, 90%)' }}>
         <div className="field">
           <label htmlFor="pseudo">Pseudo</label>
           <input id="pseudo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)} placeholder="Votre pseudo" autoComplete="nickname" />
         </div>
-        <button className="btn primary" disabled={busy} onClick={() => run(() => net.create(true))}>Partie solo</button>
-        <div className="or" aria-hidden="true">— ou à plusieurs —</div>
-        <button className="btn" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <input aria-label="Code du salon" className="input code" maxLength={5} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" />
-          <button className="btn" disabled={busy || code.length !== 5} onClick={() => run(() => net.join(code))}>Rejoindre</button>
-        </div>
+        {solo ? (
+          <button className="btn primary" disabled={busy} onClick={() => run(() => net.create(true))}>Commencer</button>
+        ) : (
+          <>
+            <button className="btn primary" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
+            <div className="or" aria-hidden="true">— ou —</div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <input aria-label="Code du salon" className="input code" maxLength={5} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" />
+              <button className="btn" disabled={busy || code.length !== 5} onClick={() => run(() => net.join(code))}>Rejoindre</button>
+            </div>
+          </>
+        )}
         <p className="error" role="alert">{err}</p>
       </div>
       <button className="btn ghost back" onClick={back}>◀ Retour</button>
@@ -195,7 +203,7 @@ export function TrainingSetup({ start, back }: { start: (a: AvatarId) => void; b
   return (
     <>
       <h1 className="title">Entraînement</h1>
-      <p className="subtitle">Parcours de test solo, hors ligne : déplacements, sauts, échelle, caisse, pièges.</p>
+      <p className="subtitle">Outil de développement : parcours hors ligne, sans serveur.</p>
       <div style={{ width: 220 }}>
         <AvatarCard slot={i} avatar={a} name="Vous" onPrev={() => setI((i + 3) % 4)} onNext={() => setI((i + 1) % 4)} me />
       </div>

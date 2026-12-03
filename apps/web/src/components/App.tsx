@@ -9,7 +9,7 @@ import { MainMenu } from './MainMenu';
 import { CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, TrainingSetup } from './Screens';
 import { GameView } from './GameView';
 
-type Screen = 'boot' | 'menu' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline';
+type Screen = 'boot' | 'menu' | 'solo' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline';
 
 export default function App() {
   const netRef = useRef<NetSession | null>(null);
@@ -20,6 +20,8 @@ export default function App() {
   const [episode, setEpisode] = useState(1);
   const [trainingAvatar, setTrainingAvatar] = useState<AvatarId>('aya');
   const [toast, setToast] = useState('');
+  const [devMode, setDevMode] = useState(false);
+  useEffect(() => { setDevMode(new URLSearchParams(window.location.search).get('dev') === '1'); }, []);
 
   useEffect(() => {
     const offs = [
@@ -44,7 +46,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setScreen((s) => (['multi', 'episodes', 'options', 'credits', 'training'].includes(s) ? 'menu' : s));
+      setScreen((s) => (['solo', 'multi', 'episodes', 'options', 'credits', 'training'].includes(s) ? 'menu' : s));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -70,7 +72,8 @@ export default function App() {
           <p>Chargement…</p>
         </div>
       )}
-      {screen === 'menu' && <MainMenu go={(s) => setScreen(s as Screen)} />}
+      {screen === 'menu' && <MainMenu go={(s) => setScreen(s as Screen)} dev={devMode} />}
+      {screen === 'solo' && <MultiScreen solo net={net} onJoined={() => setScreen('lobby')} back={() => setScreen('menu')} />}
       {screen === 'multi' && <MultiScreen net={net} onJoined={() => setScreen('lobby')} back={() => setScreen('menu')} />}
       {screen === 'lobby' && lobby && <LobbyScreen net={net} lobby={lobby} leave={leave} />}
       {screen === 'lobby' && !lobby && <p>Connexion au salon…</p>}

@@ -22,7 +22,9 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
 
-**Solo.** « Jouer » puis « Partie solo » crée un salon d'un seul joueur, que personne ne peut rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
+**Menu.** Solo · Multijoueur · Épisodes · Options · Crédits.
+
+**Solo.** « Solo » puis « Commencer » crée un salon d'un seul joueur, que personne ne peut rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
 - Le monde reçoit l'interrupteur virtuel `$solo` (`SOLO_SWITCH`), et les niveaux s'en servent dans leurs conditions pour leurs variantes solo, par exemple `active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }`.
 - Pas d'état « à terre » : une mort renvoie directement au checkpoint.
 - La pause fige la simulation serveur, et la partie est aussi figée pendant une déconnexion.
@@ -82,7 +84,7 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 
 ### Aperçu développeur
 
-`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 en solo hors ligne via « Entraînement ». Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
+`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 hors ligne via « Entraînement ». Avec `?dev=1`, le menu affiche cette entrée « Entraînement », un outil de développement absent du menu public : il permet de tester sans serveur. Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
 `?server=wss://hote` force l'URL du serveur temps réel (utilisé par le test de latence).
 
 ## Déploiement
