@@ -82,7 +82,7 @@ export class GameController {
       const preview = opts.previewZone !== undefined ? getEpisode(1) : null;
       this.episode = preview ?? trainingEpisode();
       this.myId = 'me';
-      this.world = new World(this.episode, preview ? Math.max(0, Math.min(preview.zones.length - 1, opts.previewZone!)) : 0);
+      this.world = new World(this.episode, preview ? Math.max(0, Math.min(preview.zones.length - 1, opts.previewZone!)) : 0, { solo: true });
       this.world.addPlayer('me', 0, opts.avatar, opts.name);
       this.roster = { me: { avatar: opts.avatar, name: opts.name, slot: 0 } };
       this.offlineState = this.world.snapshot();

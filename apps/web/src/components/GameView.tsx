@@ -4,6 +4,7 @@ import {
   SOLO_SWITCH,
   CRATE_SIZE, EPISODES, INTERACT_RANGE, MSG, PLAYER_H, PLAYER_W, REVIVE_RANGE, entitiesOf,
   type AvatarId, type LobbyState, type ResultMessage, type ZoneDef,
+  PLAYER_MAX_HP,
 } from '@channel10/shared';
 import { GameController, type RPlayer, type RState } from '@/game/controller';
 import type { Manifest } from '@/game/textures';
@@ -228,9 +229,7 @@ function MeHud({ me, cold }: { me: RPlayer; cold: boolean }) {
     <div className="hud-me" style={{ ['--c' as string]: avatarColor(me.avatar) }}>
       <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(me.avatar)})` }} />
       <div>
-        <div className="hearts" aria-label={`${me.hp} points de vie sur 3`}>
-          {[0, 1, 2].map((i) => <span key={i} className={`heart${i < me.hp ? '' : ' empty'}`}>♥</span>)}
-        </div>
+        <Hearts hp={me.hp} />
         {cold && (
           <>
             <div className="warmth" aria-label={`Chaleur ${Math.round(me.warmth)} %`}><i style={{ width: `${me.warmth}%` }} /></div>
@@ -242,13 +241,30 @@ function MeHud({ me, cold }: { me: RPlayer; cold: boolean }) {
   );
 }
 
+/**
+ * Cœurs dessinés en SVG : le caractère ♥ est rendu en emoji rouge sur certains systèmes (macOS, Windows, mobiles),
+ * qui ignore la couleur CSS : les cœurs vides paraissaient alors pleins.
+ */
+function Hearts({ hp, small = false }: { hp: number; small?: boolean }) {
+  const n = Math.max(0, Math.min(PLAYER_MAX_HP, hp));
+  return (
+    <div className={`hearts${small ? ' small' : ''}`} role="img" aria-label={`${n} ${n > 1 ? 'cœurs' : 'cœur'} sur ${PLAYER_MAX_HP}`}>
+      {Array.from({ length: PLAYER_MAX_HP }, (_, i) => (
+        <svg key={i} className={`heart${i < n ? '' : ' empty'}`} viewBox="0 0 24 22" aria-hidden="true">
+          <path d="M12 21.2 10.4 19.8C4.6 14.6 1 11.3 1 7.2 1 3.9 3.6 1.3 6.9 1.3c1.9 0 3.7.9 5.1 2.3 1.4-1.4 3.2-2.3 5.1-2.3 3.3 0 5.9 2.6 5.9 5.9 0 4.1-3.6 7.4-9.4 12.6L12 21.2Z" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
 function MateHud({ p }: { p: RPlayer }) {
-  const st = p.status === 'down' ? 'À TERRE — F pour relever' : p.status === 'dead' ? 'au checkpoint…' : p.status === 'away' ? 'déconnecté…' : '♥'.repeat(Math.max(0, p.hp));
+  const st = p.status === 'down' ? 'À TERRE — F pour relever' : p.status === 'dead' ? 'au checkpoint…' : p.status === 'away' ? 'déconnecté…' : null;
   return (
     <div className="mate" style={{ ['--c' as string]: avatarColor(p.avatar) }}>
       <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(p.avatar)})` }} />
       <span>{p.name}</span>
-      <span className={`st${p.status !== 'alive' ? ' bad' : ' hp'}`}>{st}</span>
+      {st ? <span className="st bad">{st}</span> : <Hearts hp={p.hp} small />}
     </div>
   );
 }

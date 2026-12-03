@@ -179,9 +179,11 @@ button { font-family: inherit; }
 .hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; font-weight: 600; }
 .hud-me { position: absolute; top: 14px; left: 14px; display: flex; align-items: center; gap: 10px; background: rgba(15,8,28,.72); border: 2px solid var(--line); border-radius: 999px; padding: 6px 16px 6px 6px; }
 .avatar-bubble { width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--c, var(--p1)); background: #1d1033 center 18% / 150% no-repeat; }
-.hearts { display: flex; gap: 4px; font-size: 22px; }
-.heart { color: #ff4d6d; filter: drop-shadow(0 2px 0 #3a0a14); }
-.heart.empty { color: #3a2a4a; }
+.hearts { display: flex; gap: 4px; }
+.heart { width: 22px; height: 20px; fill: #ff4d6d; stroke: #3a0a14; stroke-width: 1.5; filter: drop-shadow(0 2px 0 #3a0a14); }
+.heart.empty { fill: #3a2a4a; stroke: #6b5a80; filter: none; }
+.hearts.small { gap: 2px; }
+.hearts.small .heart { width: 13px; height: 12px; filter: none; }
 .warmth { width: 140px; height: 10px; border-radius: 6px; background: #1b2d4a; overflow: hidden; margin-top: 4px; border: 1px solid #5a7fb0; }
 .warmth > i { display: block; height: 100%; background: linear-gradient(90deg, #6fb8ff, #ffb347, #ff6b3d); transition: width .3s; }
 .warmth-label { font-size: 11px; color: #bfe0ff; }
