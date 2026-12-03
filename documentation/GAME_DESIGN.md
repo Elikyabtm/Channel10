@@ -1,0 +1,22 @@
+# CHANNEL 10 — Ten worlds. One way out.
+Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs, progression linéaire. Des amis aspirés par une télévision doivent réunir dix fragments de télécommande pour échapper à The Director. Avatars Aya, Naïl, Léa, Tom.
+
+## Épisodes
+1. Winter is Coming (Game of Thrones) : froid, torches, ponts, glace, poursuite.
+2. Bella Ciao (La Casa de Papel) : butin, lasers fictifs, coopération.
+3. The Escape (Prison Break) : gardiens, cachettes, diversion.
+4. The Other Side (Stranger Things) : dimensions parallèles.
+5. Player 456 (Squid Game) : mémoire, timing, plateformes.
+6. Don't Look Back (The Walking Dead) : bruit, barricades, sauvetage.
+7. The Last Card (Alice in Borderland) : indices distribués, logique, chrono.
+8. Nevermore (Wednesday) : enquête, passages secrets.
+9. The Loop (Dark) : passé et futur interdépendants.
+10. The Final Broadcast (Black Mirror) : glitches, gravité, Director.
+
+## Épisode 1
+Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
+
+## Interface
+TV rétro violet sombre, logo SVG, menus HTML/CSS, lobby avec code, sélection avatar, dix chaînes verrouillées progressivement, HUD, pause locale, résultats, transitions glitch. Voir references/ui-concept.png (maquette, pas interface à intégrer comme image).
+
+Les références aux séries sont provisoires pour un prototype privé; avant publication, obtenir les droits nécessaires ou remplacer les éléments protégés par des univers originaux.
