@@ -15,7 +15,7 @@ import { VMenu } from './MainMenu';
 import { OptionsPanel } from './Screens';
 
 type Props =
-  | { mode: 'online'; net: NetSession; episode: number; lobby: LobbyState | null; onExit: () => void }
+  | { mode: 'online'; net: NetSession; episode: number; lobby: LobbyState | null; onExit: () => void; /** solo : relancer l'épisode */ onReplay?: () => void }
   | { mode: 'offline'; avatar: AvatarId; name: string; previewZone?: number; onExit: () => void };
 
 interface Hud { st: RState; me: RPlayer | null; zone: ZoneDef; prompt: string | null; hint: string | null }
@@ -143,7 +143,7 @@ export function GameView(props: Props) {
           <div className="hud-right">
             <span className="chip">{epTitle} · {hud.zone.name}</span>
             {hud.zone.cold && <span className="chip" title="Zone glaciale">❄️ Froid</span>}
-            {isOnline && <span className="chip" aria-label="Nombre de joueurs">👥 {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
+            {isOnline && !solo && <span className="chip" aria-label="Nombre de joueurs">👥 {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
             <button type="button" className="chip hud-btn" aria-label="Menu pause (Échap)" title="Pause, options et retour à l'accueil (Échap)"
               onMouseDown={(e) => e.preventDefault()} onClick={() => setPaused(true)}>☰ Menu</button>
           </div>
@@ -198,7 +198,10 @@ export function GameView(props: Props) {
               </>
             )}
             {result ? (
-              <VMenu items={[
+              <VMenu items={props.mode === 'online' && props.onReplay ? [
+                { label: 'Rejouer l\'épisode', onSelect: props.onReplay },
+                { label: 'Retour à l\'accueil', onSelect: props.onExit },
+              ] : [
                 ...(isHost ? [{ label: 'Retour au salon', onSelect: () => props.mode === 'online' && props.net.send('lobbyReturn') }] : []),
                 { label: 'Quitter le salon', onSelect: props.onExit },
               ]} />
@@ -208,7 +211,7 @@ export function GameView(props: Props) {
                 { label: 'Retour au menu', onSelect: props.onExit },
               ]} />
             )}
-            {result && !isHost && <p className="subtitle">L&apos;hôte peut ramener tout le monde au salon.</p>}
+            {result && !isHost && !solo && <p className="subtitle">L&apos;hôte peut ramener tout le monde au salon.</p>}
           </div>
         </div>
       )}

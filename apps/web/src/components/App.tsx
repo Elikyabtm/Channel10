@@ -1,15 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { AvatarId, LobbyState } from '@channel10/shared';
+import { MSG, type AvatarId, type LobbyState } from '@channel10/shared';
 import { NetSession } from '@/lib/net';
-import { getName } from '@/lib/profile';
+import { getName, setName } from '@/lib/profile';
 import { Tv } from './Tv';
 import { Logo } from './Logo';
 import { MainMenu } from './MainMenu';
-import { CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, TrainingSetup } from './Screens';
+import { CreditsScreen, EpisodesScreen, LobbyScreen, MultiScreen, OptionsScreen, SoloScreen, TrainingSetup } from './Screens';
 import { GameView } from './GameView';
 
-type Screen = 'boot' | 'menu' | 'solo' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline';
+type Screen = 'boot' | 'menu' | 'solo' | 'launch' | 'multi' | 'lobby' | 'episodes' | 'options' | 'credits' | 'training' | 'game' | 'offline';
 
 export default function App() {
   const netRef = useRef<NetSession | null>(null);
@@ -54,8 +54,31 @@ export default function App() {
 
   const leave = async () => { await net.leave(); setLobby(null); setScreen('menu'); };
 
+  /** Solo : crée un salon d'un joueur, choisit l'avatar et lance aussitôt (l'écran « game » s'ouvre sur « started »). */
+  const soloAvatar = useRef<AvatarId>('aya');
+  const startSolo = async (name: string, avatar: AvatarId) => {
+    soloAvatar.current = avatar;
+    setName(name);
+    if (net.room) await net.leave();
+    try { await net.create(true); }
+    catch (e) { throw new Error(`Connexion impossible au serveur (${String((e as Error)?.message ?? e)}).`); }
+    const t0 = Date.now();
+    while (!net.lobby && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 50));
+    if (!net.lobby?.solo) {
+      await net.leave();
+      throw new Error('Le serveur ne gère pas encore le mode solo : il doit être redéployé avec la dernière version.');
+    }
+    net.send(MSG.avatar, avatar);
+    net.send(MSG.start);
+  };
+  const replaySolo = async () => {
+    setScreen('launch');
+    try { await startSolo(getName() || 'Vous', soloAvatar.current); }
+    catch (e) { setToast(String((e as Error).message)); setScreen('solo'); }
+  };
+
   if (screen === 'game' && net.room) {
-    return <GameView mode="online" net={net} episode={episode} lobby={lobby} onExit={leave} />;
+    return <GameView mode="online" net={net} episode={episode} lobby={lobby} onExit={leave} onReplay={lobby?.solo ? replaySolo : undefined} />;
   }
   if (screen === 'offline') {
     const q = new URLSearchParams(window.location.search);
@@ -73,7 +96,8 @@ export default function App() {
         </div>
       )}
       {screen === 'menu' && <MainMenu go={(s) => setScreen(s as Screen)} dev={devMode} />}
-      {screen === 'solo' && <MultiScreen solo net={net} onJoined={() => setScreen('lobby')} back={() => setScreen('menu')} />}
+      {screen === 'solo' && <SoloScreen start={startSolo} back={() => setScreen('menu')} />}
+      {screen === 'launch' && <p>Lancement de la partie…</p>}
       {screen === 'multi' && <MultiScreen net={net} onJoined={() => setScreen('lobby')} back={() => setScreen('menu')} />}
       {screen === 'lobby' && lobby && <LobbyScreen net={net} lobby={lobby} leave={leave} />}
       {screen === 'lobby' && !lobby && <p>Connexion au salon…</p>}

@@ -9,8 +9,8 @@ import { fetchProgress, getName, getSettings, saveSettings, setName, type Server
 import { sfx } from '@/lib/audio';
 
 /* -------------------------------------------------------------- Multijoueur */
-/** Écran « Solo » (solo=true) ou « Multijoueur » : pseudo puis création / jonction d'un salon. */
-export function MultiScreen({ net, onJoined, back, solo = false }: { net: NetSession; onJoined: () => void; back: () => void; solo?: boolean }) {
+/** Multijoueur : pseudo puis création / jonction d'un salon privé. */
+export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined: () => void; back: () => void }) {
   const [name, setN] = useState('');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -27,28 +27,58 @@ export function MultiScreen({ net, onJoined, back, solo = false }: { net: NetSes
   };
   return (
     <>
-      <h1 className="title">{solo ? 'Solo' : 'Multijoueur'}</h1>
-      <p className="subtitle">{solo
-        ? 'Jouez seul : les obstacles coopératifs ont une variante solo.'
-        : 'Coopération en ligne de 2 à 4 joueurs · salon privé avec code'}</p>
+      <h1 className="title">Multijoueur</h1>
+      <p className="subtitle">Coopération en ligne de 2 à 4 joueurs · salon privé avec code</p>
       <div className="panel" style={{ display: 'grid', gap: 16, minWidth: 'min(460px, 90%)' }}>
         <div className="field">
           <label htmlFor="pseudo">Pseudo</label>
           <input id="pseudo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)} placeholder="Votre pseudo" autoComplete="nickname" />
         </div>
-        {solo ? (
-          <button className="btn primary" disabled={busy} onClick={() => run(() => net.create(true))}>Commencer</button>
-        ) : (
-          <>
-            <button className="btn primary" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
-            <div className="or" aria-hidden="true">— ou —</div>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <input aria-label="Code du salon" className="input code" maxLength={5} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" />
-              <button className="btn" disabled={busy || code.length !== 5} onClick={() => run(() => net.join(code))}>Rejoindre</button>
-            </div>
-          </>
-        )}
+        <button className="btn primary" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
+        <div className="or" aria-hidden="true">— ou —</div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <input aria-label="Code du salon" className="input code" maxLength={5} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" />
+          <button className="btn" disabled={busy || code.length !== 5} onClick={() => run(() => net.join(code))}>Rejoindre</button>
+        </div>
         <p className="error" role="alert">{err}</p>
+      </div>
+      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------- Solo */
+/** Solo : pseudo + personnage, puis la partie démarre directement (pas de salon). */
+export function SoloScreen({ start, back }: { start: (name: string, avatar: AvatarId) => Promise<void>; back: () => void }) {
+  const [name, setN] = useState('');
+  const [i, setI] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { setN(getName()); }, []);
+  const a = AVATARS[i]!.id;
+  const go = async () => {
+    if (!name.trim()) { setErr('Choisissez un pseudo.'); return; }
+    setBusy(true); setErr('');
+    try { await start(name.trim(), a); }
+    catch (e) { setErr(String((e as Error)?.message ?? e)); setBusy(false); }
+  };
+  return (
+    <>
+      <h1 className="title">Solo</h1>
+      <p className="subtitle">Jouez seul : les obstacles coopératifs ont une variante solo.</p>
+      <div className="solo-setup">
+        <div style={{ width: 220 }}>
+          <AvatarCard slot={i} avatar={a} name={name || 'Vous'} me onPrev={() => setI((i + 3) % 4)} onNext={() => setI((i + 1) % 4)} />
+        </div>
+        <div className="panel" style={{ display: 'grid', gap: 16 }}>
+          <div className="field">
+            <label htmlFor="pseudo-solo">Pseudo</label>
+            <input id="pseudo-solo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') go(); }} placeholder="Votre pseudo" autoComplete="nickname" />
+          </div>
+          <button className="btn primary" disabled={busy} onClick={go}>{busy ? 'Lancement…' : 'Jouer'}</button>
+          <p className="error" role="alert">{err}</p>
+        </div>
       </div>
       <button className="btn ghost back" onClick={back}>◀ Retour</button>
     </>

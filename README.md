@@ -24,7 +24,7 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Menu.** Solo · Multijoueur · Épisodes · Options · Crédits.
 
-**Solo.** « Solo » puis « Commencer » crée un salon d'un seul joueur, que personne ne peut rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
+**Solo.** « Solo » : pseudo et personnage sur un seul écran, puis « Jouer ». La partie démarre directement, sans salon : le client crée un salon d'un seul joueur et le lance aussitôt. Ce salon solo est privé : personne ne peut le rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
 - Le monde reçoit l'interrupteur virtuel `$solo` (`SOLO_SWITCH`), et les niveaux s'en servent dans leurs conditions pour leurs variantes solo, par exemple `active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }`.
 - Pas d'état « à terre » : une mort renvoie directement au checkpoint.
 - La pause fige la simulation serveur, et la partie est aussi figée pendant une déconnexion.

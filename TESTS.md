@@ -61,7 +61,7 @@ Ce test a révélé deux défauts de niveau, corrigés :
   - un salon normal refuse de démarrer seul ;
   - la pause fige la simulation ;
   - une victoire solo enregistre le fragment.
-- **Navigateur :** menu « Solo », lancement, déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
+- **Navigateur :** menu « Solo », choix du personnage, « Jouer » qui démarre directement la partie (personnage conservé), déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
 
 ### Robustesse réseau (`apps/server/test`)
 

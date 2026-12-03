@@ -209,10 +209,11 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await page.getByRole('menuitem', { name: /Solo/ }).click({ timeout: 15000 });
     await page.getByLabel('Pseudo').fill('Solitaire');
-    await page.getByRole('button', { name: 'Commencer' }).click();
-    await p.page.getByRole('heading', { name: 'Partie solo' }).waitFor({ timeout: 10000 });
-    await p.page.getByRole('button', { name: 'Lancer la partie' }).click();
+    await page.getByRole('button', { name: 'Avatar suivant' }).click(); // changer de personnage (Naïl)
+    await page.getByRole('button', { name: 'Jouer' }).click(); // la partie démarre directement, sans salon
     await until(async () => (await state(p))?.players.length === 1, 30000, 'jeu solo chargé');
+    const avatar = await page.evaluate(() => window.__c10.ctrl.lastRenderState.players[0].avatar);
+    assert(avatar === 'nail', `personnage choisi conservé (${avatar})`);
     const x0 = (await state(p)).players[0].x;
     await hold(p.page, 'KeyD', 600);
     await until(async () => (await state(p)).players[0].x > x0 + 80, 5000, 'déplacement confirmé par le serveur');
