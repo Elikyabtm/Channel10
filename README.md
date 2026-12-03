@@ -6,7 +6,7 @@ Jeu de plateforme 2D cartoon, **coopératif en ligne de 2 à 4 joueurs**. Le jeu
 ## Architecture
 
 ```
-apps/web        Next.js 15 + React 19 + Phaser 3 (client uniquement, ssr:false) — déployable sur Vercel
+apps/web        Next.js 15.5 + React 19 + Phaser 3 (client uniquement, ssr:false) — déployable sur Vercel
 apps/server     Node + Colyseus 0.16 — serveur temps réel AUTORITAIRE (WebSocket persistant, Railway)
 packages/shared Simulation déterministe partagée : physique, règles coop, niveaux, protocole
 tools/          prepare_assets.py : découpe/nettoyage des assets sources -> apps/web/public/assets
@@ -93,6 +93,8 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 **Client → Vercel** :
 - Root directory : `apps/web` (Vercel détecte Next.js ; les workspaces npm sont installés depuis la racine).
 - Variable : `NEXT_PUBLIC_SERVER_URL=wss://votre-serveur.up.railway.app`. C'est la seule variable côté client et elle n'est pas secrète.
+- Garder « Include files outside the root directory » activé (le client importe `packages/shared`). `apps/web` déclare lui-même `typescript` : sans lui, Next.js ignore `tsconfig.json` et l'alias `@/` ne se résout pas.
+- Sans serveur temps réel joignable, le menu et l'entraînement solo fonctionnent ; le multijoueur affiche une erreur de connexion.
 
 ## Ajouter un épisode
 
