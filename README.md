@@ -32,7 +32,7 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 **Checkpoints.** Drapeaux et braseros allumés servent de points de reprise (jamais en arrière). Mourir avec la torche la rend au joueur à sa réapparition. Une torche tombée revient au dernier brasero allumé. Le menu pause propose « Revenir au dernier checkpoint » (message `cp`, validé par la simulation : vivant, hors poursuite, une fois toutes les 3 s).
 
 **Invités et comptes.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`.
-Les comptes (menu « Compte », e-mail et mot de passe via Supabase Auth) sont facultatifs. Avec un compte, la progression suit le joueur d'un appareil à l'autre.
+Les comptes (menu « Compte », e-mail et mot de passe via Supabase Auth, avec « mot de passe oublié ») sont facultatifs. Avec un compte, la progression suit le joueur d'un appareil à l'autre.
 - Le client envoie son jeton d'accès en rejoignant un salon. Le serveur le vérifie auprès de Supabase (`GET /auth/v1/user`, résultat gardé 1 min) et refuse un jeton invalide. Une victoire est alors enregistrée sous `user:<id>` au lieu du profil invité.
 - À la connexion, la progression invitée de l'appareil est fusionnée dans le compte (`POST /progress/claim`), sans rien perdre.
 - La progression reste dans le fichier du serveur (`DATA_DIR`). Supabase ne sert qu'à l'identité : ni table ni clé secrète.
@@ -114,7 +114,7 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 - Variables (voir `apps/server/.env.example`) : `PORT=8080` (même port que celui du domaine public), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
 - Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo","checkpoint"]}` (plus `"accounts"` si les comptes sont configurés). Sans `features`, le serveur déployé est une ancienne version.
 
-**Comptes → Supabase** (facultatif ; sans ces variables, tout le monde joue en invité) :
+**Comptes → Supabase** (facultatif ; sans ces variables, tout le monde joue en invité). Guide détaillé, e-mails compris : [documentation/COMPTES.md](documentation/COMPTES.md).
 1. Créer un projet sur supabase.com (offre gratuite).
 2. Authentication → Sign In / Providers : laisser « Email » activé. Garder « Confirm email » pour exiger la confirmation de l'adresse.
 3. Authentication → URL Configuration : « Site URL » = l'adresse Vercel du jeu, pour que le lien de confirmation y ramène.

@@ -10,8 +10,8 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
 | Serveur Colyseus, vrais clients, comptes | `npm test -w @channel10/server` | **23 / 23** |
-| Navigateurs réels, serveurs de dev, avec le faux Supabase | `npm run test:e2e` | **10 / 10** |
-| Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, test des comptes ignoré |
+| Navigateurs réels, tests des comptes, avec le faux Supabase | `npm run test:e2e -- --only="faux Supabase"` | **2 / 2** |
+| Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, 2 tests des comptes ignorés |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** (exécution précédente, avant les comptes) |
 
 ### Simulation (`packages/shared/test`)
@@ -85,7 +85,8 @@ Un faux Supabase local répond comme l'API réelle (`/auth/v1/user`, `/auth/v1/t
   - création de compte (message de confirmation par e-mail) ;
   - mauvais mot de passe (message en français) ;
   - connexion, puis pseudo affiché dans le menu, progression du compte lue par le serveur ;
-  - partie solo lancée avec le compte, puis déconnexion.
+  - partie solo lancée avec le compte, puis déconnexion ;
+  - mot de passe oublié : demande du lien, ouverture du lien dans un nouvel onglet, refus de deux mots de passe différents, nouveau mot de passe enregistré, ancien refusé, connexion avec le nouveau.
 
 ### Robustesse réseau (`apps/server/test`)
 
@@ -136,7 +137,7 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 - **Difficulté non mesurée.** Le pilote joue « parfaitement ». Le parcours prouve qu'une solution existe, pas que l'épisode est agréable ou équilibré pour des humains. L'épisode n'a pas encore été joué de bout en bout par des humains.
 - **Rôles fixes à 3 et 4 joueurs.** Les joueurs 3 et 4 suivent l'équipe sans résoudre d'énigme. Le parcours prouve qu'ils ne bloquent pas la progression, pas que toutes les répartitions de rôles fonctionnent.
 - **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`), indexé par l'identifiant invité ou par le compte.
-- **Comptes testés uniquement avec un faux Supabase.** Le comportement d'un vrai projet (e-mails de confirmation, limites d'envoi, expiration des jetons) n'a pas été vérifié. Pas de mot de passe oublié ni de connexion Google pour l'instant.
+- **Comptes testés uniquement avec un faux Supabase.** Le comportement d'un vrai projet n'a pas été vérifié : envoi réel des e-mails, limites d'envoi, expiration des jetons. Pas de connexion Google pour l'instant.
 - **Latence simulée.** Le test de latence passe par un proxy local ; aucune mesure sur un vrai réseau distant, ni avec perte de paquets.
 - **Rendu headless.** En headless, le rendu tourne vers 20 images/s, ce qui ne reflète pas la fluidité réelle. La simulation reste à pas fixe de 60 Hz quel que soit le taux d'affichage.
 - **Assets.**

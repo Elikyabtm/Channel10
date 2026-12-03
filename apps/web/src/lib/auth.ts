@@ -19,12 +19,45 @@ function sb(): SupabaseClient | null {
     client = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'c10.auth' } });
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) void onSignedIn(session.access_token, session.user);
+      // arrivée par le lien « mot de passe oublié » reçu par e-mail : il faut choisir un nouveau mot de passe
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
     });
   }
   return client;
 }
 
 export const authEnabled = () => !!URL_ && !!KEY;
+
+/** À appeler au chargement : lit le lien reçu par e-mail (confirmation, mot de passe oublié) s'il y en a un. */
+export function initAuth() { sb(); }
+
+let recovery = false;
+const recoveryListeners = new Set<(v: boolean) => void>();
+function setRecovery(v: boolean) { recovery = v; recoveryListeners.forEach((f) => f(v)); }
+/** true : le joueur vient du lien « mot de passe oublié » et doit choisir un nouveau mot de passe. */
+export function useRecovery(): boolean {
+  const [v, setV] = useState(recovery);
+  useEffect(() => { setV(recovery); recoveryListeners.add(setV); return () => { recoveryListeners.delete(setV); }; }, []);
+  return v;
+}
+
+/** Mot de passe oublié : Supabase envoie un lien qui ramène sur le jeu. */
+export async function requestPasswordReset(email: string): Promise<string | null> {
+  const c = sb(); if (!c) return 'Comptes non configurés.';
+  if (!email.trim()) return 'Renseignez votre e-mail.';
+  const { error } = await c.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+  return error ? frenchError(error.message) : null;
+}
+
+/** Nouveau mot de passe, après le lien « mot de passe oublié ». */
+export async function setNewPassword(password: string): Promise<string | null> {
+  const c = sb(); if (!c) return 'Comptes non configurés.';
+  if (password.length < 8) return 'Mot de passe trop court (8 caractères minimum).';
+  const { error } = await c.auth.updateUser({ password });
+  if (error) return frenchError(error.message);
+  setRecovery(false);
+  return null;
+}
 
 export interface Account { email: string; pseudo: string }
 const toAccount = (u: User): Account => ({ email: u.email ?? '', pseudo: String(u.user_metadata?.pseudo ?? '') });
@@ -55,6 +88,8 @@ function frenchError(m: string): string {
   if (/already registered|already been registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/password.*(at least|short)|weak/i.test(m)) return 'Mot de passe trop court (8 caractères minimum).';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'Adresse e-mail invalide.';
+  if (/different from the old/i.test(m)) return 'Le nouveau mot de passe doit être différent de l\'ancien.';
+  if (/session missing|expired|invalid.*(token|link)/i.test(m)) return 'Lien expiré ou déjà utilisé. Redemandez un e-mail « mot de passe oublié ».';
   if (/rate limit|too many/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
   if (/fetch|network/i.test(m)) return 'Service de comptes injoignable. Vérifiez votre connexion.';
   return m;

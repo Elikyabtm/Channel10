@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MSG, type AvatarId, type LobbyState } from '@channel10/shared';
 import { NetSession } from '@/lib/net';
 import { getName, setName } from '@/lib/profile';
+import { initAuth, useRecovery } from '@/lib/auth';
 import { Tv } from './Tv';
 import { Logo } from './Logo';
 import { MainMenu } from './MainMenu';
@@ -21,7 +22,10 @@ export default function App() {
   const [trainingAvatar, setTrainingAvatar] = useState<AvatarId>('aya');
   const [toast, setToast] = useState('');
   const [devMode, setDevMode] = useState(false);
-  useEffect(() => { setDevMode(new URLSearchParams(window.location.search).get('dev') === '1'); }, []);
+  useEffect(() => { setDevMode(new URLSearchParams(window.location.search).get('dev') === '1'); initAuth(); }, []);
+  // lien « mot de passe oublié » : ouvrir directement l'écran Compte pour choisir le nouveau mot de passe
+  const recovery = useRecovery();
+  useEffect(() => { if (recovery) setScreen((s) => (s === 'game' ? s : 'account')); }, [recovery]);
 
   useEffect(() => {
     const offs = [

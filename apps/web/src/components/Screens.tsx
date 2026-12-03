@@ -7,7 +7,7 @@ import { VMenu } from './MainMenu';
 import type { NetSession } from '@/lib/net';
 import { fetchProgress, getName, getSettings, saveSettings, setName, type ServerProgress, type Settings } from '@/lib/profile';
 import { sfx } from '@/lib/audio';
-import { authEnabled, signIn, signOut, signUp, useAccount } from '@/lib/auth';
+import { authEnabled, requestPasswordReset, setNewPassword, signIn, signOut, signUp, useAccount, useRecovery } from '@/lib/auth';
 
 /* -------------------------------------------------------------- Multijoueur */
 /** Multijoueur : pseudo puis création / jonction d'un salon privé. */
@@ -248,7 +248,9 @@ export function TrainingSetup({ start, back }: { start: (a: AvatarId) => void; b
 /** Compte joueur facultatif : la progression suit le joueur d'un appareil à l'autre. */
 export function AccountScreen({ back }: { back: () => void }) {
   const account = useAccount();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const recovery = useRecovery();
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in');
+  const [pw2, setPw2] = useState('');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [pseudo, setPseudo] = useState('');
@@ -262,6 +264,14 @@ export function AccountScreen({ back }: { back: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(''); setMsg('');
+    if (mode === 'forgot') {
+      setBusy(true);
+      const r = await requestPasswordReset(email);
+      setBusy(false);
+      if (r) setErr(r);
+      else setMsg('Si un compte existe avec cet e-mail, un lien vient d\'être envoyé. Ouvrez-le pour choisir un nouveau mot de passe (pensez aux spams).');
+      return;
+    }
     if (!email.trim() || !pw) { setErr('Renseignez l\'e-mail et le mot de passe.'); return; }
     if (mode === 'up' && !pseudo.trim()) { setErr('Choisissez un pseudo.'); return; }
     setBusy(true);
@@ -289,7 +299,26 @@ export function AccountScreen({ back }: { back: () => void }) {
     <>
       <h1 className="title">Compte</h1>
       {account === undefined && <p>Chargement…</p>}
-      {account && (
+      {recovery && account && (
+        <form className="panel account" style={{ display: 'grid', gap: 14, minWidth: 'min(460px, 90%)' }} onSubmit={async (e) => {
+          e.preventDefault(); setErr('');
+          if (pw !== pw2) { setErr('Les deux mots de passe ne sont pas identiques.'); return; }
+          setBusy(true); const r = await setNewPassword(pw); setBusy(false);
+          if (r) setErr(r); else { setMsg('Mot de passe modifié. Vous êtes connecté.'); setPw(''); setPw2(''); }
+        }}>
+          <p style={{ margin: 0 }}>Choisissez un nouveau mot de passe pour <strong>{account.email}</strong>.</p>
+          <div className="field"><label htmlFor="acc-new">Nouveau mot de passe</label>
+            <input id="acc-new" className="input" type="password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></div>
+          <div className="field"><label htmlFor="acc-new2">Confirmer le mot de passe</label>
+            <input id="acc-new2" className="input" type="password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></div>
+          <button className="btn primary" type="submit" disabled={busy}>Enregistrer le mot de passe</button>
+          <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>
+        </form>
+      )}
+      {account && !recovery && (
+        <>{msg && <p style={{ color: 'var(--ok)', margin: '0 0 10px' }} role="status">{msg}</p>}</>
+      )}
+      {account && !recovery && (
         <div className="panel account" style={{ display: 'grid', gap: 12, minWidth: 'min(460px, 90%)' }}>
           <p style={{ margin: 0 }}>Connecté : <strong>{account.pseudo || account.email}</strong><br /><span className="muted">{account.email}</span></p>
           <p style={{ margin: 0 }}>💎 {prog?.fragments.length ?? 0} / 10 fragments · votre progression vous suit sur tous vos appareils.</p>
@@ -303,15 +332,20 @@ export function AccountScreen({ back }: { back: () => void }) {
             <button type="button" role="tab" aria-selected={mode === 'up'} className={`tab${mode === 'up' ? ' on' : ''}`} onClick={() => { setMode('up'); setErr(''); }}>Créer un compte</button>
           </div>
           <p className="muted" style={{ margin: 0 }}>Facultatif : sans compte, vous jouez en invité. Avec un compte, vos fragments vous suivent sur tous vos appareils ; ceux déjà gagnés ici sont conservés.</p>
+          {mode === 'forgot' && <p style={{ margin: 0 }}>Mot de passe oublié : entrez votre e-mail, vous recevrez un lien pour en choisir un nouveau.</p>}
           {mode === 'up' && (
             <div className="field"><label htmlFor="acc-pseudo">Pseudo</label>
               <input id="acc-pseudo" className="input" maxLength={16} value={pseudo} onChange={(e) => setPseudo(e.target.value)} autoComplete="nickname" /></div>
           )}
           <div className="field"><label htmlFor="acc-email">E-mail</label>
             <input id="acc-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></div>
-          <div className="field"><label htmlFor="acc-pw">Mot de passe</label>
-            <input id="acc-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} /></div>
-          <button className="btn primary" type="submit" disabled={busy}>{mode === 'in' ? 'Se connecter' : 'Créer mon compte'}</button>
+          {mode !== 'forgot' && (
+            <div className="field"><label htmlFor="acc-pw">Mot de passe</label>
+              <input id="acc-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} /></div>
+          )}
+          <button className="btn primary" type="submit" disabled={busy}>{mode === 'in' ? 'Se connecter' : mode === 'up' ? 'Créer mon compte' : 'Recevoir le lien'}</button>
+          {mode === 'in' && <button type="button" className="linkbtn" onClick={() => { setMode('forgot'); setErr(''); setMsg(''); }}>Mot de passe oublié ?</button>}
+          {mode === 'forgot' && <button type="button" className="linkbtn" onClick={() => { setMode('in'); setErr(''); setMsg(''); }}>◀ Retour à la connexion</button>}
           {msg && <p style={{ color: 'var(--ok)', margin: 0 }} role="status">{msg}</p>}
           <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>
         </form>

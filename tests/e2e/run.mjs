@@ -291,6 +291,52 @@ await test('compte joueur : création, connexion, partie avec le compte, déconn
   } finally { await ctx.close(); }
 });
 
+await test('mot de passe oublié : e-mail, lien, nouveau mot de passe, connexion (faux Supabase)', async () => {
+  const health = await (await fetch(new URL('/health', SERVER))).json();
+  if (!health.features?.includes('accounts')) return SKIP;
+  const newPw = `nouveau-${Date.now()}`; // test relançable sur le même faux Supabase
+  const FAKE = process.env.FAKE_SUPABASE_URL || 'http://localhost:54329';
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  let page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('menuitem', { name: /Compte/ }).click({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    await page.getByLabel('E-mail').fill('oubli@channel10.dev');
+    await page.getByRole('button', { name: 'Recevoir le lien' }).click();
+    await page.getByText(/un lien vient d'être envoyé/).waitFor({ timeout: 8000 });
+    // le joueur ouvre le lien reçu par e-mail
+    const { hash } = await (await fetch(`${FAKE}/test/recovery-link?email=oubli@channel10.dev`)).json();
+    assert(hash, 'lien de réinitialisation émis');
+    // comme un lien cliqué dans un e-mail : nouvel onglet
+    await page.close();
+    page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${BASE}/${hash}`, { waitUntil: 'domcontentloaded' });
+    await page.getByLabel('Nouveau mot de passe').waitFor({ timeout: 15000 });
+    await page.getByLabel('Nouveau mot de passe').fill(newPw);
+    await page.getByLabel('Confirmer le mot de passe').fill('autrechose123');
+    await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
+    await page.getByText('Les deux mots de passe ne sont pas identiques.').waitFor();
+    await page.getByLabel('Confirmer le mot de passe').fill(newPw);
+    await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
+    await page.getByText('Mot de passe modifié. Vous êtes connecté.').waitFor({ timeout: 8000 });
+    await page.screenshot({ path: `${SHOTS}/mot-de-passe-modifie.png` });
+    // l'ancien mot de passe ne marche plus, le nouveau oui
+    await page.getByRole('button', { name: 'Se déconnecter' }).click();
+    await page.getByLabel('E-mail').fill('oubli@channel10.dev');
+    await page.getByLabel('Mot de passe').fill('ancienmotdepasse');
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).last().click();
+    await page.getByText('E-mail ou mot de passe incorrect.').waitFor({ timeout: 8000 });
+    await page.getByLabel('Mot de passe').fill(newPw);
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).last().click();
+    await page.getByText('Oublieux').first().waitFor({ timeout: 8000 });
+    assert(errors.length === 0, `erreurs : ${errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
 await test('entraînement hors ligne (outil de développement ?dev=1)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();

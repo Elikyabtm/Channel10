@@ -247,3 +247,5 @@ button { font-family: inherit; }
 .tab { flex: 1; border: 0; border-radius: 999px; padding: 8px 12px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
 .tab.on { background: #3a2563; color: #fff; }
 .tab:focus-visible { outline: 2px solid #e4d4ff; }
+.linkbtn { background: none; border: 0; color: #cdb6ff; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; justify-self: center; padding: 2px 6px; }
+.linkbtn:hover { color: #fff; }
