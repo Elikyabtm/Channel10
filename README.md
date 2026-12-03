@@ -80,9 +80,9 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 `http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 en solo hors ligne via « Entraînement ». Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
 `?server=wss://hote` force l'URL du serveur temps réel (utilisé par le test de latence).
 
-## Déploiement (non effectué)
+## Déploiement
 
-> Aucun déploiement n'a été réalisé dans cette session. Les étapes ci-dessous sont la marche à suivre ; elles n'ont pas été vérifiées sur Vercel ni Railway.
+> Déployé le 3 décembre 2026 : client sur Vercel, serveur sur Railway. Les réglages ci-dessous sont ceux qui ont fonctionné.
 
 **Serveur → Railway** (service Node persistant, jamais une fonction Vercel) :
 - Réglages à saisir dans l'interface Railway (Settings du service ; Root Directory vide)

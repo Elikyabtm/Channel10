@@ -72,7 +72,7 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 
 ## Limites connues
 
-- **Pas de déploiement.** Rien n'a été déployé sur Vercel ni sur Railway ; les instructions du README n'ont pas été vérifiées sur ces plateformes.
+- **Déploiement.** Client sur Vercel et serveur sur Railway (`channel10-production.up.railway.app`), mis en place par le propriétaire du projet le 3 décembre 2026. Il a confirmé que le jeu fonctionne en ligne. Ce fonctionnement n'a pas pu être vérifié depuis l'environnement de développement, dont le réseau bloque l'accès à Railway ; aucun test automatisé n'a été lancé contre la version en ligne.
 - **Pas de partie complète automatisée dans le navigateur.**
   - La victoire est testée côté serveur, en plaçant les joueurs dans le portail de la simulation.
   - Les énigmes sont validées par des scénarios unitaires sur la simulation partagée.
