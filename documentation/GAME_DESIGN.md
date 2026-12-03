@@ -1,5 +1,5 @@
 # CHANNEL 10 — Ten worlds. One way out.
-Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs, progression linéaire. Des amis aspirés par une télévision doivent réunir dix fragments de télécommande pour échapper à The Director. Avatars Aya, Naïl, Léa, Tom.
+Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs ou partie solo, progression linéaire. Des amis aspirés par une télévision doivent réunir dix fragments de télécommande pour échapper à The Director. Avatars Aya, Naïl, Léa, Tom.
 
 ## Épisodes
 1. Winter is Coming (Game of Thrones) : froid, torches, ponts, glace, poursuite.
@@ -19,6 +19,13 @@ Priorité de développement : l'épisode 1 d'abord (finition, équilibrage 2-4 j
 
 ## Épisode 1
 Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
+
+## Mode solo
+Le jeu se joue aussi seul, sans bot ni coéquipier contrôlé par l'ordinateur.
+- **Mêmes niveaux :** chaque obstacle qui exige plusieurs joueurs a une variante solo, décrite dans les données du niveau. Par exemple, l'échelle de corde est déjà déroulée au lieu de demander une courte échelle, et une seule plaque suffit au lieu de deux.
+- **Mort :** personne ne peut relever le joueur. Sans cœurs, il revient directement au checkpoint et garde les leviers déjà activés. Dans la poursuite, s'il est rattrapé par le front de glace, la zone recommence.
+- **Pause :** elle fige vraiment la partie.
+- **Progression :** une victoire en solo rapporte le fragment comme en coop.
 
 ## Interface
 TV rétro violet sombre, logo SVG, menus HTML/CSS, lobby avec code, sélection avatar, dix chaînes verrouillées progressivement, HUD, pause locale, résultats, transitions glitch. Voir references/ui-concept.png (maquette, pas interface à intégrer comme image).

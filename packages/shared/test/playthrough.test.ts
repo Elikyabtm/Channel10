@@ -156,21 +156,55 @@ function wall(pl: Pilot) {
   pl.until('fuite jusqu\'au portail', Object.fromEntries(pl.ids.map((id) => [id, climbThenRun(id)])), () => pl.w.completed, 4000);
 }
 
+/* ------------------------------------------------------- variantes solo */
+function forestSolo(pl: Pilot) {
+  regroup(pl, 'vers la caisse', 2930);
+  pl.tap('p0', B.interact);
+  expect(pl.p('p0').carrying).toBe('crate:cr1');
+  goAndPress(pl, 'p0', 3150, B.interact | B.right);
+  regroup(pl, 'franchir le bloc', 3700);
+  // en solo, l'échelle de corde est déjà déroulée : pas de courte échelle
+  climbAll(pl, ['p0'], 3858, 580, 4000);
+  finishZone(pl, 5180);
+}
+
+function fortressSolo(pl: Pilot) {
+  climbAll(pl, ['p0'], 606, 580, 860);
+  pl.tap('p0', B.interact);
+  expect(pl.w.switches.has('lvb')).toBe(true);
+  pl.until('pont-levis baissé', {}, () => pl.w.gates.db1 >= 100, 120);
+  regroup(pl, 'après le pont', 2030);
+  pl.tap('p0', B.interact);
+  expect(pl.p('p0').carrying).toBe('crate:cr1');
+  goAndPress(pl, 'p0', 2270, B.interact | B.right); // en solo, une plaque suffit
+  pl.until('herse ouverte', {}, () => pl.w.gates.g1 >= 100, 120);
+  // sauter par-dessus la caisse (la pousser la ferait quitter la plaque) et passer la herse
+  pl.until('passer la herse', { p0: pl.walk(3500) }, () => at(pl.p('p0'), 3500, 14) && pl.p('p0').onGround, 900);
+  climbAll(pl, ['p0'], 3946, 600, 4300);
+  goAndPress(pl, 'p0', 4750);
+  pl.until('redescendre', { p0: pl.walk(5000) }, () => at(pl.p('p0'), 5000, 14) && pl.p('p0').onGround, 900);
+  goAndPress(pl, 'p0', 4450);
+  pl.until('grande herse', {}, () => pl.w.gates.g2 >= 100, 120);
+  finishZone(pl, 6100);
+}
+
 const ZONES = [forest, village, fortress, dungeon, lake, wall];
+const SOLO_ZONES = [forestSolo, village, fortressSolo, dungeon, lake, wall];
 
 function play(n: number, from = 0, to = 5): World {
-  const { w } = makeWorld(n, from);
+  const solo = n === 1;
+  const { w } = makeWorld(n, from, undefined, { solo });
   const pl = new Pilot(w);
   for (let z = from; z <= to; z++) {
     expect(w.zoneIndex).toBe(z);
-    ZONES[z]!(pl);
+    (solo ? SOLO_ZONES : ZONES)[z]!(pl);
   }
   return w;
 }
 
 describe('parcours complet de l\'épisode 1 (entrées réelles)', () => {
-  for (const n of [2, 3, 4]) {
-    it(`${n} joueurs : les six zones jusqu'à la victoire`, () => {
+  for (const n of [1, 2, 3, 4]) {
+    it(`${n === 1 ? 'solo' : `${n} joueurs`} : les six zones jusqu'à la victoire`, () => {
       const w = play(n);
       expect(w.completed).toBe(true);
       expect(w.phase).toBe('victory');

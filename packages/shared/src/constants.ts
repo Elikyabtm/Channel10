@@ -91,3 +91,6 @@ export const EPISODES: EpisodeInfo[] = [
   { number: 9, title: 'Blood Moon', theme: 'Humains et vampires, protections magiques, soleil, rituel', available: false },
   { number: 10, title: 'The Last Hope', theme: 'Radiations, ressources, survie, fuite vers l\'espace', available: false },
 ];
+
+/** Interrupteur virtuel présent en partie solo : les niveaux s'en servent pour leurs variantes solo. */
+export const SOLO_SWITCH = '$solo';

@@ -49,8 +49,17 @@ export class GameRoom extends Room {
   tickCount = 0;
   victoryRecorded = false;
   code = '';
+  /** Salon solo : un seul joueur, monde en mode solo. Fixé à la création, jamais modifiable ensuite. */
+  solo = false;
+  /** Pause demandée par le joueur solo : la simulation est figée. */
+  soloPaused = false;
 
-  onCreate() {
+  get minPlayers() { return this.solo ? 1 : MIN_PLAYERS_ENV; }
+  get maxPlayers() { return this.solo ? 1 : MAX_PLAYERS; }
+
+  onCreate(options: JoinOptions = {}) {
+    this.solo = options?.solo === true;
+    this.maxClients = this.maxPlayers;
     this.code = makeCode();
     this.roomId = this.code;
     activeCodes.add(this.code);
@@ -62,6 +71,7 @@ export class GameRoom extends Room {
     this.onMessage(MSG.start, (c) => this.guard(c) && this.onStart(c));
     this.onMessage(MSG.episode, (c, n) => this.guard(c) && this.onEpisode(c, n));
     this.onMessage(MSG.input, (c, m) => this.guard(c) && this.onInput(c, m));
+    this.onMessage(MSG.pause, (c, v) => { if (this.guard(c) && this.solo) this.soloPaused = v === true; });
     this.onMessage(MSG.ping, (c, t) => { if (this.guard(c) && typeof t === 'number') c.send(MSG.pong, t); });
     this.onMessage('lobbyReturn', (c) => this.guard(c) && this.onLobbyReturn(c));
     // tout autre message (ex. « je suis arrivé au portail ») est ignoré : la progression est calculée ici
@@ -75,6 +85,7 @@ export class GameRoom extends Room {
   /* -------------------------- connexion ----------------------------- */
   onJoin(client: Client, options: JoinOptions = {}) {
     if (this.phase !== 'lobby') throw new Error('Partie déjà lancée');
+    if (this.members.size >= this.maxPlayers) throw new Error(this.solo ? 'Partie solo' : 'Salon complet');
     const used = new Set([...this.members.values()].map((m) => m.slot));
     let slot = 0; while (used.has(slot)) slot++;
     const m: Member = {
@@ -87,7 +98,7 @@ export class GameRoom extends Room {
     m.avatar = AVATARS.map((a) => a.id).find((a) => !taken.has(a)) ?? null;
     this.members.set(client.sessionId, m);
     if (!this.hostId) this.hostId = client.sessionId;
-    if (this.members.size >= MAX_PLAYERS) this.lock();
+    if (this.members.size >= this.maxPlayers) this.lock();
     this.broadcastLobby();
   }
 
@@ -103,6 +114,7 @@ export class GameRoom extends Room {
       try {
         await this.allowReconnection(client, RECONNECT_GRACE_S);
         m.connected = true;
+        this.soloPaused = false;
         m.missing = 0; m.lastBits = 0;
         if (this.world) this.world.setAway(m.id, false);
         if (!this.hostId || !this.members.get(this.hostId)?.connected) this.hostId = m.id;
@@ -118,9 +130,9 @@ export class GameRoom extends Room {
     this.members.delete(id);
     this.world?.removePlayer(id);
     if (this.hostId === id) this.transferHost();
-    if (this.members.size < MAX_PLAYERS && this.phase === 'lobby') this.unlock();
+    if (this.members.size < this.maxPlayers && this.phase === 'lobby') this.unlock();
     // trop peu de joueurs pour continuer : retour propre au salon
-    if (this.phase === 'playing' && this.members.size < MIN_PLAYERS_ENV) this.backToLobby('Pas assez de joueurs pour continuer.');
+    if (this.phase === 'playing' && this.members.size < this.minPlayers) this.backToLobby('Pas assez de joueurs pour continuer.');
     this.broadcastLobby();
   }
 
@@ -169,9 +181,10 @@ export class GameRoom extends Room {
   canStart(): string | null {
     const ms = [...this.members.values()];
     if (this.phase !== 'lobby') return 'Partie déjà en cours';
-    if (ms.length < MIN_PLAYERS_ENV) return `Il faut au moins ${MIN_PLAYERS_ENV} joueurs`;
+    if (ms.length < this.minPlayers) return `Il faut au moins ${this.minPlayers} joueurs`;
     if (ms.some((m) => !m.connected)) return 'Un joueur est en cours de reconnexion';
-    if (ms.some((m) => !m.ready || !m.avatar)) return 'Tous les joueurs doivent être prêts';
+    if (ms.some((m) => !m.avatar)) return 'Choisissez un avatar';
+    if (!this.solo && ms.some((m) => !m.ready)) return 'Tous les joueurs doivent être prêts';
     if (new Set(ms.map((m) => m.avatar)).size !== ms.length) return 'Avatars en double';
     return null;
   }
@@ -181,11 +194,12 @@ export class GameRoom extends Room {
     if (err) { c.send(MSG.error, err); return; }
     const ep = getEpisode(this.episodeNumber);
     if (!ep) return;
-    this.world = new World(ep);
+    this.world = new World(ep, 0, { solo: this.solo });
     for (const m of this.members.values()) this.world.addPlayer(m.id, m.slot, m.avatar!, m.name);
     for (const m of this.members.values()) { m.queue = []; m.lastQueuedSeq = 0; m.lastBits = 0; }
     this.phase = 'playing';
     this.victoryRecorded = false;
+    this.soloPaused = false;
     this.lock();
     this.broadcastLobby();
     for (const cl of this.clients) cl.send(MSG.started, { episode: this.episodeNumber, slot: this.members.get(cl.sessionId)?.slot ?? 0 });
@@ -198,7 +212,7 @@ export class GameRoom extends Room {
     this.world = null;
     this.phase = 'lobby';
     for (const m of this.members.values()) { m.ready = false; m.queue = []; }
-    if (this.members.size < MAX_PLAYERS) this.unlock();
+    if (this.members.size < this.maxPlayers) this.unlock();
     if (reason) this.broadcast(MSG.error, reason);
     this.broadcastLobby();
   }
@@ -206,7 +220,7 @@ export class GameRoom extends Room {
   lobbyState(): LobbyState {
     return {
       code: this.code, hostId: this.hostId, phase: this.phase, episode: this.episodeNumber,
-      minPlayers: MIN_PLAYERS_ENV, maxPlayers: MAX_PLAYERS,
+      minPlayers: this.minPlayers, maxPlayers: this.maxPlayers, solo: this.solo,
       players: [...this.members.values()].sort((a, b) => a.slot - b.slot).map(({ id, name, avatar, ready, connected, slot }) => ({ id, name, avatar, ready, connected, slot })),
     };
   }
@@ -235,6 +249,8 @@ export class GameRoom extends Room {
 
   update() {
     if (this.phase === 'lobby' || !this.world) return;
+    // solo : pause réelle, et monde figé pendant une déconnexion (personne d'autre ne joue)
+    if (this.solo && (this.soloPaused || [...this.members.values()].some((m) => !m.connected))) return;
     const inputs: Record<string, number> = {};
     for (const m of this.members.values()) {
       const p = this.world.players.get(m.id);

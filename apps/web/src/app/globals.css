@@ -188,6 +188,7 @@ button { font-family: inherit; }
 .hud-right { position: absolute; top: 14px; right: 14px; display: flex; gap: 10px; align-items: center; }
 .hud-btn { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; }
 .hud-btn:hover, .hud-btn:focus-visible { border-color: var(--violet-2); box-shadow: 0 0 12px rgba(167,139,250,.5); outline: none; }
+.or { text-align: center; color: var(--muted); font-size: 13px; margin: -4px 0; }
 .chip { background: rgba(15,8,28,.72); border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
 .mates { position: absolute; top: 84px; left: 14px; display: flex; flex-direction: column; gap: 6px; }
 .mate { display: flex; align-items: center; gap: 8px; background: rgba(15,8,28,.6); border-radius: 999px; padding: 3px 10px 3px 3px; font-size: 13px; border: 2px solid var(--c); }

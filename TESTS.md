@@ -8,10 +8,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et parcours complets | `npm test -w @channel10/shared` | **32 / 32** |
-| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **12 / 12** |
-| Navigateurs réels, serveurs de dev | `npm run test:e2e` | **8 / 8** |
-| Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **8 / 8** |
+| Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **37 / 37** |
+| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **16 / 16** |
+| Navigateurs réels, serveurs de dev | `npm run test:e2e` | **9 / 9** |
+| Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** |
 
 ### Simulation (`packages/shared/test`)
 
@@ -39,14 +39,29 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 
 ### Parcours complet de l'épisode 1 (`packages/shared/test/playthrough.test.ts`)
 
-L'épisode entier est joué dans la simulation, de la Forêt jusqu'à la victoire au portail du Mur, **à 2, 3 et 4 joueurs**. Le test n'utilise que de vraies entrées clavier (bits de touches), tick par tick, sans téléportation ni modification de l'état.
+L'épisode entier est joué dans la simulation, de la Forêt jusqu'à la victoire au portail du Mur, **en solo et à 2, 3 et 4 joueurs**. Le test n'utilise que de vraies entrées clavier (bits de touches), tick par tick, sans téléportation ni modification de l'état.
 - Un pilote de test (`test/pilot.ts`, absent du jeu) marche, saute les obstacles, attend les pics, monte sur la tête d'un coéquipier, grimpe aux échelles et saute sur les ennemis.
 - Les joueurs 1 et 2 résolvent les énigmes : caisse, courte échelle, leviers, torche et braseros, plaques, pont-levis. Les joueurs 3 et 4 suivent l'équipe.
-- Résultat des trois parcours : aucune mort, aucune élimination, 3 étoiles. Durée simulée : 186 s à 2 joueurs, 217 s à 3, 244 s à 4.
+- En solo, le parcours passe par les variantes solo (échelles déjà déroulées, une seule plaque).
+- Résultat des parcours à plusieurs : aucune mort, aucune élimination, 3 étoiles. Durée simulée : 186 s à 2 joueurs, 217 s à 3, 244 s à 4.
 
 Ce test a révélé deux défauts de niveau, corrigés :
 1. **Zone 3, rempart :** après la courte échelle, le porteur restait bloqué à gauche du rempart de 300 px. Le levier du pont-levis déroule maintenant aussi une échelle.
 2. **Zone 4, derniers pics :** la fenêtre sans pics (50 ticks) était plus courte que le temps de traversée (51 ticks). La période passe de 100 à 120 ticks, soit 70 ticks sans pics.
+
+### Mode solo (`packages/shared/test/solo.test.ts`, serveur, navigateur)
+
+- **Simulation :**
+  - l'interrupteur `$solo` n'existe qu'en solo ;
+  - en solo une plaque ouvre la herse de la forteresse, en coop il en faut deux ;
+  - une mort renvoie au checkpoint sans réinitialiser la zone, et le levier activé est conservé ;
+  - rattrapé par le front de glace, la zone recommence.
+- **Serveur :**
+  - le salon solo se lance à 1 joueur et personne ne peut le rejoindre ;
+  - un salon normal refuse de démarrer seul ;
+  - la pause fige la simulation ;
+  - une victoire solo enregistre le fragment.
+- **Navigateur :** « Partie solo », lancement, déplacement confirmé par le serveur, pause qui fige la partie, retour à l'accueil.
 
 ### Serveur (`apps/server/test`), avec de vrais clients `colyseus.js`
 

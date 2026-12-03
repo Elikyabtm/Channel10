@@ -1,6 +1,6 @@
 # CHANNEL 10
 
-Jeu de plateforme 2D cartoon, **coopératif en ligne de 2 à 4 joueurs**. Le jeu complet tient dans une télévision rétro ; chaque épisode est une chaîne.
+Jeu de plateforme 2D cartoon, **en solo ou en coopération en ligne de 2 à 4 joueurs**. Le jeu complet tient dans une télévision rétro ; chaque épisode est une chaîne.
 Épisode 1 jouable : **Winter is Coming** (6 zones). Épisodes 2 à 10 : affichés « à venir », verrouillés.
 
 ## Architecture
@@ -21,6 +21,11 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 **Autorité.** Plaques, leviers, caisses, ponts, glace, ennemis, dégâts, chaleur, checkpoints, réanimation, portail de fin de zone et victoire sont décidés par le serveur. La progression (fragments, étoiles, temps) n'est enregistrée qu'à la victoire validée par la simulation serveur. Les messages inconnus sont ignorés, le débit est limité (90 msg/s, expulsion code 4002 en cas d'abus).
 
 **Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
+
+**Solo.** « Jouer » puis « Partie solo » crée un salon d'un seul joueur, que personne ne peut rejoindre. Il est simulé par le même serveur autoritaire, donc le fragment gagné est enregistré.
+- Le monde reçoit l'interrupteur virtuel `$solo` (`SOLO_SWITCH`), et les niveaux s'en servent dans leurs conditions pour leurs variantes solo, par exemple `active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }`.
+- Pas d'état « à terre » : une mort renvoie directement au checkpoint.
+- La pause fige la simulation serveur, et la partie est aussi figée pendant une déconnexion.
 
 **Invités.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`. Supabase n'est pas utilisé (prévu plus tard, optionnel).
 
@@ -103,7 +108,8 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 1. Créer `packages/shared/src/levels/epXX/zones.ts` avec des zones décrites par le `ZoneBuilder` (`ground`, `block`, `plat`, `pit`, `add(...)` pour les entités : `crate`, `plate`, `lever`, `gate`, `drawbridge`, `ladder`, `fragileIce`, `spikes`, `torch`, `brazier`, `checkpoint`, `enemy`, `hint`). Les conditions (`on`/`all`/`any`/`not`) relient leviers et plaques aux portes, ponts et échelles.
 2. L'enregistrer dans `packages/shared/src/levels/index.ts` et passer `available: true` dans `EPISODES` (`constants.ts`).
 3. Ajouter ses assets dans `art/source`, déclarer leur découpe dans `tools/prepare_assets.py`, puis lancer `npm run assets`.
-4. Écrire les scénarios coop dans `packages/shared/test/` (chemin valide à 2, 3 et 4 joueurs).
+4. Prévoir une variante solo pour chaque obstacle qui exige plusieurs joueurs (conditions sur `SOLO_SWITCH`, texte d'indice `soloHint`).
+5. Écrire le parcours complet dans `packages/shared/test/playthrough.test.ts` : solo, 2, 3 et 4 joueurs.
 
 Aucun code serveur ni client spécifique n'est nécessaire : le serveur, le rendu et le HUD lisent les données de niveau.
 

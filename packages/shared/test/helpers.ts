@@ -3,8 +3,8 @@ import { BTN, FLOOR, PLAYER_H, PLAYER_W, World, getEpisode, type EpisodeDef, typ
 export const B = BTN;
 export function ep1(): EpisodeDef { return getEpisode(1)!; }
 
-export function makeWorld(n: number, zone = 0, ep: EpisodeDef = ep1()) {
-  const w = new World(ep, zone);
+export function makeWorld(n: number, zone = 0, ep: EpisodeDef = ep1(), opts: { solo?: boolean } = {}) {
+  const w = new World(ep, zone, opts);
   const avatars = ['aya', 'nail', 'lea', 'tom'] as const;
   const ids: string[] = [];
   for (let i = 0; i < n; i++) { w.addPlayer('p' + i, i, avatars[i], 'J' + i); ids.push('p' + i); }

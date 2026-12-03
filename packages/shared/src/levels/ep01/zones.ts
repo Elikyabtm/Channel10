@@ -1,4 +1,5 @@
 import { FLOOR, ZoneBuilder } from '../builder';
+import { SOLO_SWITCH } from '../../constants';
 import type { ZoneDef } from '../../types';
 
 /*
@@ -34,7 +35,7 @@ function forest(): ZoneDef {
       { kind: 'crate', id: 'cr1', x: 2950, y: FLOOR },
       { kind: 'checkpoint', id: 'cp1', x: 3680, y: FLOOR },
       { kind: 'lever', id: 'lv1', x: 4120, y: 580 },
-      { kind: 'ladder', id: 'ld1', x: 3858, y: 580, h: 300, active: { on: 'lv1' }, skin: 'rope' },
+      { kind: 'ladder', id: 'ld1', x: 3858, y: 580, h: 300, active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] }, skin: 'rope' }, // solo : échelle déjà déroulée
       { kind: 'enemy', id: 'sk1', type: 'skeleton', x: 4800, y: FLOOR, minX: 4450, maxX: 5050 },
     )
     .hint('h1', 0, 600, 'Q / D ou ← / → pour bouger · Espace pour sauter')
@@ -42,6 +43,9 @@ function forest(): ZoneDef {
     .hint('h3', 3700, 200, 'Mur trop haut ! Un joueur se place dessous, l\'autre monte sur sa tête, puis F : courte échelle')
     .hint('h4', 3900, 320, 'E : actionner le levier pour dérouler l\'échelle', 0, 600)
     .hint('h5', 4300, 500, 'Sautez sur les squelettes pour les vaincre')
+    .soloHint('h2', 'E : porter / poser la caisse, puis servez-vous-en comme marche')
+    .soloHint('h3', 'Mur trop haut ! En solo, l\'échelle de corde est déjà déroulée')
+    .soloHint('h4', 'Grimpez à l\'échelle : Z / W / ↑')
     .decor(
       { key: 'ep01:props:barrel-snow', x: 470, y: FLOOR, w: 70 },
       { key: 'ep01:props:crate-snow', x: 1500, y: FLOOR, w: 80 },
@@ -116,13 +120,13 @@ function fortress(): ZoneDef {
     .add(
       { kind: 'lever', id: 'lvb', x: 860, y: 580 },
       // le levier déroule aussi une échelle : le dernier joueur (le porteur) peut rejoindre le rempart
-      { kind: 'ladder', id: 'ld0', x: 606, y: 580, h: 300, active: { on: 'lvb' }, skin: 'rope' },
+      { kind: 'ladder', id: 'ld0', x: 606, y: 580, h: 300, active: { any: [{ on: 'lvb' }, { on: SOLO_SWITCH }] }, skin: 'rope' },
       { kind: 'drawbridge', id: 'db1', x: 1250, y: FLOOR, w: 420, open: { on: 'lvb' } },
       { kind: 'checkpoint', id: 'cp1', x: 1850, y: FLOOR },
       { kind: 'crate', id: 'cr1', x: 2050, y: FLOOR },
       { kind: 'plate', id: 'pa', x: 2300, y: FLOOR, w: 90 },
       { kind: 'plate', id: 'pb', x: 2800, y: FLOOR, w: 90 },
-      { kind: 'gate', id: 'g1', x: 3195, y: 620, w: 50, h: 260, open: { any: [{ all: [{ on: 'pa' }, { on: 'pb' }] }, { on: 'lv1' }] }, skin: 'portcullis' },
+      { kind: 'gate', id: 'g1', x: 3195, y: 620, w: 50, h: 260, open: { any: [{ all: [{ on: 'pa' }, { on: 'pb' }] }, { on: 'lv1' }, { all: [{ on: SOLO_SWITCH }, { any: [{ on: 'pa' }, { on: 'pb' }] }] }] }, skin: 'portcullis' }, // solo : une plaque suffit
       { kind: 'lever', id: 'lv1', x: 3420, y: FLOOR },
       { kind: 'checkpoint', id: 'cp2', x: 3620, y: FLOOR },
       { kind: 'ladder', id: 'ld1', x: 3946, y: 600, h: 280, skin: 'wood' },
@@ -135,6 +139,8 @@ function fortress(): ZoneDef {
     .hint('h2', 2000, 1000, 'Deux plaques doivent être pressées en même temps. Une caisse compte comme un joueur.')
     .hint('h3', 3300, 300, 'Ce levier garde la herse ouverte pour les autres')
     .hint('h4', 4000, 1100, 'Deux leviers (en haut et en bas) ouvrent la grande herse')
+    .soloHint('h1', 'Le levier du pont-levis est sur le rempart : grimpez à l\'échelle')
+    .soloHint('h2', 'En solo, une seule plaque suffit : posez la caisse dessus (E)')
     .decor(
       { key: 'ep01:props:torch-on', x: 720, y: 640, w: 56 },
       { key: 'ep01:props:barrel-dark', x: 1900, y: FLOOR, w: 66 },
@@ -269,6 +275,8 @@ function wall(): ZoneDef {
     )
     .hint('h1', 0, 800, 'Courez ! Le front de glace avance. Un joueur tombé réapparaît près d\'un coéquipier.')
     .hint('h2', 6300, 900, 'Le portail ne s\'ouvre que si toute l\'équipe est dedans')
+    .soloHint('h1', 'Courez ! Le front de glace avance. S\'il vous rattrape, la zone recommence.')
+    .soloHint('h2', 'Entrez dans le portail !')
     .decor(
       { key: 'ep01:props:torch-on', x: 2400, y: 640, w: 56 },
       { key: 'ep01:props:barrel-snow', x: 1800, y: FLOOR, w: 66 },

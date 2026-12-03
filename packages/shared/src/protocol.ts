@@ -10,6 +10,8 @@ export const MSG = {
   input: 'i',
   ping: 'ping',
   episode: 'episode',
+  /** solo uniquement : met la simulation serveur en pause */
+  pause: 'pause',
   // serveur -> client
   lobby: 'lobby',
   snapshot: 's',
@@ -35,9 +37,11 @@ export interface LobbyState {
   episode: number;
   minPlayers: number;
   maxPlayers: number;
+  /** Partie solo : un seul joueur, variantes de niveau solo, pas de « prêt » requis. */
+  solo: boolean;
 }
 
-export interface JoinOptions { name?: string; profileId?: string }
+export interface JoinOptions { name?: string; profileId?: string; /** à la création uniquement */ solo?: boolean }
 
 export interface ResultMessage {
   episode: number;

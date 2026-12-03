@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  SOLO_SWITCH,
   CRATE_SIZE, EPISODES, INTERACT_RANGE, MSG, PLAYER_H, PLAYER_W, REVIVE_RANGE, entitiesOf,
   type AvatarId, type LobbyState, type ResultMessage, type ZoneDef,
 } from '@channel10/shared';
@@ -25,6 +26,8 @@ export function GameView(props: Props) {
   const [ready, setReady] = useState(false);
   const [hud, setHud] = useState<Hud | null>(null);
   const [paused, setPaused] = useState(false);
+  /** solo (en ligne) ou entraînement : la pause fige vraiment la partie */
+  const solo = props.mode !== 'online' || !!props.lobby?.solo;
   const [showOpts, setShowOpts] = useState(false);
   const [zoneCard, setZoneCard] = useState<{ key: number; zone: ZoneDef } | null>(null);
   const [glitch, setGlitch] = useState(0);
@@ -75,7 +78,12 @@ export function GameView(props: Props) {
     ctrl.keyboard.onPause = () => setPaused((p) => !p);
     return () => { ctrl.keyboard.onPause = null; };
   }, [ctrl]);
-  useEffect(() => { ctrl.setPaused(paused); if (!paused) setShowOpts(false); }, [paused, ctrl]);
+  useEffect(() => {
+    ctrl.setPaused(paused, solo);
+    if (props.mode === 'online' && solo) props.net.send(MSG.pause, paused);
+    if (!paused) setShowOpts(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, ctrl, solo]);
 
   // résultats (en ligne)
   useEffect(() => {
@@ -100,7 +108,7 @@ export function GameView(props: Props) {
         setGlitch(Date.now());
       }
       const me = ctrl.me(st);
-      setHud({ st, me, zone, prompt: me ? contextPrompt(st, me, zone) : null, hint: me ? zoneHint(me, zone) : null });
+      setHud({ st, me, zone, prompt: me ? contextPrompt(st, me, zone) : null, hint: me ? zoneHint(me, zone, st.switches.has(SOLO_SWITCH)) : null });
       if (props.mode === 'online') setNet((n) => ({ ...n, ping: props.net.latency }));
     }, 100);
     return () => clearInterval(t);
@@ -160,7 +168,7 @@ export function GameView(props: Props) {
         <div className="overlay" role="dialog" aria-label="Pause">
           <div className="modal">
             <h2 className="title">Pause</h2>
-            {isOnline && <p className="subtitle">La partie continue pour vos coéquipiers.</p>}
+            <p className="subtitle">{solo ? 'Partie en pause.' : 'La partie continue pour vos coéquipiers.'}</p>
             {showOpts ? <OptionsPanel onClose={() => setShowOpts(false)} /> : (
               <VMenu items={[
                 { label: 'Reprendre', onSelect: () => setPaused(false) },
@@ -270,8 +278,8 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   return null;
 }
 
-function zoneHint(me: RPlayer, z: ZoneDef): string | null {
+function zoneHint(me: RPlayer, z: ZoneDef, solo: boolean): string | null {
   const cx = me.x + PLAYER_W / 2, cy = me.y + PLAYER_H / 2;
   const h = entitiesOf(z, 'hint').find((h) => cx >= h.x && cx <= h.x + h.w && cy >= h.y && cy <= h.y + h.h);
-  return h?.text ?? null;
+  return (solo && h?.solo) || h?.text || null;
 }

@@ -46,6 +46,13 @@ export class ZoneBuilder {
     this.z.entities.push({ kind: 'hint', id, x, y, w, h, text });
     return this;
   }
+  /** Texte alternatif d'un indice en partie solo. */
+  soloHint(id: string, text: string) {
+    const h = this.z.entities.find((e) => e.kind === 'hint' && e.id === id);
+    if (!h || h.kind !== 'hint') throw new Error(`indice inconnu : ${id}`);
+    h.solo = text;
+    return this;
+  }
   exit(x: number, y: number, kind: 'door' | 'portal' = 'door', w = 160, h = 200) {
     this.z.exit = { x, y: y - h, w, h, kind };
     return this;

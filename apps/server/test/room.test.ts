@@ -221,3 +221,58 @@ describe('connexion', () => {
     for (const p of all.slice(0, 2)) await p.room.leave();
   });
 });
+
+describe('partie solo', () => {
+  it('lancement à un joueur sans « prêt », salon impossible à rejoindre, monde en mode solo', async () => {
+    const solo = probe(await new Client(url).create('channel10', { name: 'Solo', profileId: 'profile-solo-0001', solo: true }));
+    await until(() => solo.lobby);
+    expect(solo.lobby!.solo).toBe(true);
+    expect(solo.lobby!.maxPlayers).toBe(1);
+    await expect(new Client(url).joinById(solo.room.roomId, { name: 'Intrus' })).rejects.toBeTruthy();
+    solo.room.send(MSG.start);
+    await until(() => solo.started && solo.snap);
+    expect(solo.snap!.sw).toContain('$solo');
+    await solo.room.leave();
+  });
+
+  it('un salon normal ne peut pas démarrer seul (2 joueurs minimum)', async () => {
+    const { all } = await lobby(1);
+    all[0]!.room.send(MSG.ready, true);
+    await sleep(100);
+    all[0]!.room.send(MSG.start);
+    await until(() => all[0]!.errors.length > 0);
+    expect(all[0]!.started).toBe(false);
+    await all[0]!.room.leave();
+  });
+
+  it('la pause solo fige la simulation serveur', async () => {
+    const solo = probe(await new Client(url).create('channel10', { name: 'Solo', profileId: 'profile-solo-0002', solo: true }));
+    await until(() => solo.lobby);
+    solo.room.send(MSG.start);
+    await until(() => solo.started && solo.snap);
+    const room = matchMaker.getLocalRoomById(solo.room.roomId) as InstanceType<typeof GameRoom>;
+    solo.room.send(MSG.pause, true);
+    await until(() => room.soloPaused);
+    const t = room.world!.tick;
+    await sleep(300);
+    expect(room.world!.tick).toBe(t);
+    solo.room.send(MSG.pause, false);
+    await until(() => room.world!.tick > t + 5);
+    await solo.room.leave();
+  });
+
+  it('victoire solo : fragment enregistré', async () => {
+    const solo = probe(await new Client(url).create('channel10', { name: 'Solo', profileId: 'profile-solo-0003', solo: true }));
+    await until(() => solo.lobby);
+    solo.room.send(MSG.start);
+    await until(() => solo.started && solo.snap);
+    const room = matchMaker.getLocalRoomById(solo.room.roomId) as InstanceType<typeof GameRoom>;
+    const w = room.world!;
+    w.loadZone(5);
+    const ex = w.zone.exit;
+    for (const p of w.players.values()) { p.x = ex.x + 60; p.y = ex.y + ex.h - 80; }
+    await until(() => solo.result, 3000);
+    expect(progress.get('profile-solo-0003').fragments).toEqual([1]);
+    await solo.room.leave();
+  });
+});

@@ -26,14 +26,16 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
   };
   return (
     <>
-      <h1 className="title">Multijoueur</h1>
-      <p className="subtitle">Coopération en ligne de 2 à 4 joueurs · salon privé avec code</p>
+      <h1 className="title">Jouer</h1>
+      <p className="subtitle">En solo, ou en coopération en ligne de 2 à 4 joueurs avec un salon privé</p>
       <div className="panel" style={{ display: 'grid', gap: 16, minWidth: 'min(460px, 90%)' }}>
         <div className="field">
           <label htmlFor="pseudo">Pseudo</label>
           <input id="pseudo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)} placeholder="Votre pseudo" autoComplete="nickname" />
         </div>
-        <button className="btn primary" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
+        <button className="btn primary" disabled={busy} onClick={() => run(() => net.create(true))}>Partie solo</button>
+        <div className="or" aria-hidden="true">— ou à plusieurs —</div>
+        <button className="btn" disabled={busy} onClick={() => run(() => net.create())}>Créer un salon privé</button>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <input aria-label="Code du salon" className="input code" maxLength={5} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CODE" />
           <button className="btn" disabled={busy || code.length !== 5} onClick={() => run(() => net.join(code))}>Rejoindre</button>
@@ -59,43 +61,46 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
     let i = Math.max(0, ids.indexOf(me.avatar as AvatarId));
     for (let k = 0; k < 4; k++) { i = (i + dir + 4) % 4; if (!taken.has(ids[i])) { net.send(MSG.avatar, ids[i]); sfx.click(); return; } }
   };
-  const allReady = lobby.players.length >= lobby.minPlayers && lobby.players.every((p) => p.ready && p.connected);
-  const slots = [0, 1, 2, 3].map((s) => lobby.players.find((p) => p.slot === s));
+  const solo = lobby.solo;
+  const allReady = solo ? !!me?.avatar && !!me.connected
+    : lobby.players.length >= lobby.minPlayers && lobby.players.every((p) => p.ready && p.connected);
+  const slots = (solo ? [0] : [0, 1, 2, 3]).map((s) => lobby.players.find((p) => p.slot === s));
   const ep = EPISODES.find((e) => e.number === lobby.episode);
   return (
     <>
       <div className="lobby-head">
         <div>
-          <h1 className="title" style={{ margin: 0 }}>Sélection des personnages</h1>
+          <h1 className="title" style={{ margin: 0 }}>{solo ? 'Partie solo' : 'Sélection des personnages'}</h1>
           <span className="subtitle">Épisode {String(lobby.episode).padStart(2, '0')} · {ep?.title}</span>
         </div>
-        <div className="row">
+        {!solo && <div className="row">
           <span className="players-badge" aria-label="Nombre de joueurs">▮▮▮ {lobby.players.length} / {lobby.maxPlayers}</span>
           <button className="code-badge" title="Copier le code" onClick={() => { navigator.clipboard?.writeText(lobby.code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
             {lobby.code}
           </button>
-        </div>
+        </div>}
       </div>
       <div className="cards">
         {slots.map((p, s) => p
-          ? <AvatarCard key={s} slot={s} avatar={p.avatar} name={p.name} me={p.id === net.sessionId} host={p.id === lobby.hostId}
-              ready={p.ready} state={!p.connected ? 'reconnexion…' : p.ready ? 'Prêt !' : 'pas prêt'} locked={p.ready}
+          ? <AvatarCard key={s} slot={s} avatar={p.avatar} name={p.name} me={p.id === net.sessionId} host={!solo && p.id === lobby.hostId}
+              ready={p.ready} state={!p.connected ? 'reconnexion…' : solo ? 'en solo' : p.ready ? 'Prêt !' : 'pas prêt'} locked={p.ready}
               onPrev={p.id === net.sessionId ? () => cycle(-1) : undefined} onNext={p.id === net.sessionId ? () => cycle(1) : undefined} />
           : <AvatarCard key={s} slot={s} avatar={null} empty />)}
       </div>
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn" onClick={() => net.send(MSG.ready, !me?.ready)} disabled={!me?.avatar}>{me?.ready ? 'Annuler' : 'Prêt !'}</button>
+        {!solo && <button className="btn" onClick={() => net.send(MSG.ready, !me?.ready)} disabled={!me?.avatar}>{me?.ready ? 'Annuler' : 'Prêt !'}</button>}
         {isHost && (
           <button className="btn primary" disabled={!allReady} onClick={() => net.send(MSG.start)}
-            title={allReady ? '' : `Il faut ${lobby.minPlayers} à 4 joueurs prêts`}>
+            title={allReady ? '' : solo ? 'Choisissez un avatar' : `Il faut ${lobby.minPlayers} à 4 joueurs prêts`}>
             Lancer la partie
           </button>
         )}
+        {solo && <span className="subtitle" style={{ margin: 0 }}>Les obstacles coopératifs ont une variante solo.</span>}
         {!isHost && <span className="subtitle" style={{ margin: 0 }}>L&apos;hôte lance la partie quand tout le monde est prêt.</span>}
       </div>
       <p className="error" role="alert">{err || (copied ? '' : '')}</p>
       {copied && <p style={{ color: 'var(--ok)', margin: 0 }}>Code copié : partagez-le à vos amis.</p>}
-      <button className="btn ghost back" onClick={leave}>◀ Quitter le salon</button>
+      <button className="btn ghost back" onClick={leave}>{solo ? '◀ Retour' : '◀ Quitter le salon'}</button>
     </>
   );
 }

@@ -49,7 +49,7 @@ export type EntityDef =
   | { kind: 'brazier'; id: string; x: number; y: number; lit?: boolean }
   | { kind: 'checkpoint'; id: string; x: number; y: number }
   | { kind: 'enemy'; id: string; type: EnemyType; x: number; y: number; minX: number; maxX: number }
-  | { kind: 'hint'; id: string; x: number; y: number; w: number; h: number; text: string };
+  | { kind: 'hint'; id: string; x: number; y: number; w: number; h: number; text: string; /** texte affiché en solo */ solo?: string };
 
 export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king';
 

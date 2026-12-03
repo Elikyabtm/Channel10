@@ -105,9 +105,13 @@ export class GameController {
     for (const p of l.players) if (p.avatar) this.roster[p.id] = { avatar: p.avatar, name: p.name, slot: p.slot };
   }
 
-  setPaused(p: boolean) {
-    // pause locale : le personnage s'arrête mais la partie continue pour les autres
+  /** true : la simulation est figée (solo, entraînement). */
+  frozen = false;
+
+  setPaused(p: boolean, freeze = false) {
+    // pause locale : en coop le personnage s'arrête mais la partie continue pour les autres ; en solo tout est figé
     this.paused = p;
+    this.frozen = p && freeze;
     this.keyboard.enabled = !p;
     if (p) this.keyboard.clear();
   }
@@ -126,6 +130,7 @@ export class GameController {
   }
 
   private fixedStep() {
+    if (this.frozen) return;
     const bits = this.keyboard.bits();
     if (this.mode === 'offline') {
       this.world!.step({ me: bits });

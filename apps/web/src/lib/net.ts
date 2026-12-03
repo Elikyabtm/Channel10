@@ -28,9 +28,9 @@ export class NetSession {
   get sessionId() { return this.room?.sessionId ?? ''; }
   get isHost() { return !!this.lobby && this.lobby.hostId === this.sessionId; }
 
-  async create() {
+  async create(solo = false) {
     this.setStatus('connecting');
-    return this.attach(await this.client.create('channel10', { name: getName(), profileId: getProfileId() }));
+    return this.attach(await this.client.create('channel10', { name: getName(), profileId: getProfileId(), solo }));
   }
   async join(code: string) {
     this.setStatus('connecting');

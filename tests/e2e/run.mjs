@@ -197,6 +197,28 @@ await test('triche : messages forgés depuis la console sans effet sur la progre
   } finally { await teardown(players); }
 });
 
+await test('partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour accueil', async () => {
+  const p = await newPlayer(browser, 'Solitaire');
+  try {
+    await p.page.getByRole('button', { name: 'Partie solo' }).click();
+    await p.page.getByRole('heading', { name: 'Partie solo' }).waitFor({ timeout: 10000 });
+    await p.page.getByRole('button', { name: 'Lancer la partie' }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, 'jeu solo chargé');
+    const x0 = (await state(p)).players[0].x;
+    await hold(p.page, 'KeyD', 600);
+    await until(async () => (await state(p)).players[0].x > x0 + 80, 5000, 'déplacement confirmé par le serveur');
+    await p.page.getByRole('button', { name: /Menu pause/ }).click();
+    await p.page.getByRole('dialog', { name: 'Pause' }).getByText('Partie en pause.').waitFor();
+    const tick = () => p.page.evaluate(() => window.__c10.ctrl.lastSnapshot?.tick ?? window.__c10.ctrl.lastRenderState?.tick);
+    await sleep(400); const t1 = await tick(); await sleep(800); const t2 = await tick();
+    assert(t1 === t2, `le serveur doit être figé pendant la pause (${t1} -> ${t2})`);
+    await p.page.screenshot({ path: `${SHOTS}/solo-pause.png` });
+    await p.page.getByRole('menuitem', { name: /accueil/ }).click();
+    await p.page.getByRole('menuitem', { name: /Jouer/ }).waitFor({ timeout: 8000 });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await p.ctx.close(); }
+});
+
 await test('entraînement solo hors ligne (phase 1)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();

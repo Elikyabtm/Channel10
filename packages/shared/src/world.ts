@@ -1,6 +1,6 @@
 import {
   CRATE_SIZE, DEAD_TICKS, DOWN_TICKS, INTERACT_RANGE, INVUL_TICKS, PHYS, PLAYER_H, PLAYER_MAX_HP, PLAYER_W,
-  REVIVE_RANGE, REVIVE_TICKS, TICK_RATE, WARMTH, WIPE_RESET_TICKS, type AvatarId,
+  REVIVE_RANGE, REVIVE_TICKS, SOLO_SWITCH, TICK_RATE, WARMTH, WIPE_RESET_TICKS, type AvatarId,
 } from './constants';
 import { approach, overlaps, stepBody, stepPlayerMovement, sweepX, type Collider, type SolidRef } from './physics';
 import {
@@ -120,8 +120,12 @@ export class World {
   /** Fragment(s) remportés : rempli à la victoire. */
   completed = false;
 
-  constructor(episode: EpisodeDef, startZone = 0) {
+  /** Partie solo : variantes de niveau activées par l'interrupteur virtuel SOLO_SWITCH, pas d'état « à terre ». */
+  readonly solo: boolean;
+
+  constructor(episode: EpisodeDef, startZone = 0, opts: { solo?: boolean } = {}) {
     this.episode = episode;
+    this.solo = !!opts.solo;
     this.loadZone(startZone);
   }
 
@@ -174,6 +178,7 @@ export class World {
     this.ice = entitiesOf(z, 'fragileIce').map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.w, stress: 0, broken: 0 }));
     this.torches = entitiesOf(z, 'torch').map((t) => ({ id: t.id, x: t.x, y: t.y, holder: null }));
     this.switches = new Set(entitiesOf(z, 'brazier').filter((b) => b.lit).map((b) => b.id));
+    if (this.solo) this.switches.add(SOLO_SWITCH);
     this.gates = {};
     for (const g of [...entitiesOf(z, 'gate'), ...entitiesOf(z, 'drawbridge')]) this.gates[g.id] = 0;
     this.activeCheckpoint = null;
@@ -562,11 +567,13 @@ export class World {
         if (!helper) p.reviveProgress = Math.max(0, p.reviveProgress - 2);
       } else if (p.status === 'dead') {
         p.statusTimer--;
-        if (p.statusTimer <= 0 && this.activePlayers().some((o) => o.status === 'alive')) this.respawn(p);
+        if (p.statusTimer <= 0 && (this.solo || this.activePlayers().some((o) => o.status === 'alive'))) this.respawn(p);
       }
     }
     const active = this.activePlayers();
-    if (active.length > 0 && !active.some((p) => p.status === 'alive')) {
+    // solo : une mort renvoie au checkpoint ; seule la poursuite (front de glace) réinitialise la zone
+    const soloRespawn = this.solo && !this.zone.chase;
+    if (active.length > 0 && !soloRespawn && !active.some((p) => p.status === 'alive')) {
       this.phase = 'wipe'; this.phaseTimer = WIPE_RESET_TICKS; this.stats.wipes++;
       this.events.push({ t: 'wipe' });
     }
@@ -630,6 +637,8 @@ export class World {
     if (dir !== 0 || hazard) { p.vx = dir * PHYS.knockbackX; p.vy = -PHYS.knockbackY; p.onGround = false; p.climbing = false; }
     this.events.push({ t: 'hurt', p: p.id, x: p.x, y: p.y });
     if (p.hp <= 0) {
+      // en solo personne ne peut relever le joueur : retour direct au checkpoint
+      if (this.solo) { this.kill(p); return; }
       this.dropCarried(p);
       p.status = 'down'; p.statusTimer = DOWN_TICKS; p.reviveProgress = 0; p.vx = 0;
       this.events.push({ t: 'down', p: p.id, x: p.x, y: p.y });
