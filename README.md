@@ -97,7 +97,7 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 - Start : `npm start -w @channel10/server`
 - Healthcheck Path : `/health` ; Serverless désactivé (les parties WebSocket doivent rester ouvertes)
 - Variables (voir `apps/server/.env.example`) : `PORT=8080` (même port que celui du domaine public), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
-- Contrôle : `GET /health` renvoie `{"ok":true,…}`.
+- Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo"]}`. Sans `features`, le serveur déployé est une ancienne version.
 
 **Client → Vercel** :
 - Root directory : `apps/web` (Vercel détecte Next.js ; les workspaces npm sont installés depuis la racine).

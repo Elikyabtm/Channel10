@@ -22,7 +22,13 @@ async function routes(req: http.IncomingMessage, res: http.ServerResponse): Prom
   if (url.pathname === '/health') {
     cors(req, res);
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: (await matchMaker.query({})).length }));
+    res.end(JSON.stringify({
+      ok: true,
+      rooms: (await matchMaker.query({})).length,
+      // version déployée (commit fourni par Railway) et fonctions gérées : diagnostic d'un serveur pas à jour
+      version: (process.env.RAILWAY_GIT_COMMIT_SHA ?? 'local').slice(0, 7),
+      features: ['solo'],
+    }));
     return true;
   }
   const pm = url.pathname.match(/^\/progress\/([^/]+)$/);
