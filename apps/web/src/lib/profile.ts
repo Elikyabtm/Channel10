@@ -1,0 +1,39 @@
+'use client';
+/** Profil invité local : aucun compte requis. La progression officielle est tenue par le serveur. */
+export interface Settings { volume: number; sfx: boolean; music: boolean; screenShake: boolean; showHints: boolean }
+const DEFAULTS: Settings = { volume: 0.6, sfx: true, music: true, screenShake: true, showHints: true };
+
+function safeGet(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
+function safeSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } }
+
+export function getProfileId(): string {
+  let id = safeGet('c10.profileId');
+  if (!id) {
+    id = (globalThis.crypto?.randomUUID?.() ?? `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+    safeSet('c10.profileId', id);
+  }
+  return id;
+}
+export function getName(): string { return safeGet('c10.name') || ''; }
+export function setName(n: string) { safeSet('c10.name', n); }
+export function getSettings(): Settings {
+  try { return { ...DEFAULTS, ...JSON.parse(safeGet('c10.settings') || '{}') }; } catch { return DEFAULTS; }
+}
+export function saveSettings(s: Settings) { safeSet('c10.settings', JSON.stringify(s)); }
+
+/** URL du serveur temps réel ; `?server=ws://hote:port` permet de la surcharger (tests, proxy). */
+function serverUrl() {
+  const fromQuery = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('server') : null;
+  if (fromQuery && /^wss?:\/\/[\w.\-:]+$/.test(fromQuery)) return fromQuery;
+  return process.env.NEXT_PUBLIC_SERVER_URL || 'ws://localhost:2567';
+}
+export const SERVER_URL = serverUrl();
+export const HTTP_URL = SERVER_URL.replace(/^ws/, 'http');
+
+export interface ServerProgress { fragments: number[]; episodes: Record<string, { stars: number; bestTime: number }> }
+export async function fetchProgress(): Promise<ServerProgress | null> {
+  try {
+    const r = await fetch(`${HTTP_URL}/progress/${getProfileId()}`, { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}

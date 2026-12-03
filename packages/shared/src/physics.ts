@@ -46,8 +46,12 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
   const right = (bits & BTN.right) !== 0;
   const up = (bits & BTN.up) !== 0;
   const down = (bits & BTN.down) !== 0;
-  const jump = (bits & BTN.jump) !== 0;
-  const jumpPressed = jump && (s.prevBits & BTN.jump) === 0;
+  const body0 = { x: s.x + w / 2 - 4, y: s.y, w: 8, h: h + 2 };
+  const onLadder = col.ladders.some((l) => overlaps(body0, l));
+  // Haut (Z/W/↑) sert aussi de saut hors des échelles
+  const jumpish = (b: number) => (b & BTN.jump) !== 0 || ((b & BTN.up) !== 0 && !onLadder);
+  const jump = jumpish(bits);
+  const jumpPressed = jump && !jumpish(s.prevBits);
   const res: MoveResult = { jumped: false, landed: false, groundRef: null, bumpedHead: false };
 
   const dir = (right ? 1 : 0) - (left ? 1 : 0);

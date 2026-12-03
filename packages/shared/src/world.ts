@@ -76,7 +76,7 @@ export function buildCollider(zone: ZoneDef, v: DynView, selfId: string | null):
   return { solids, platforms, ladders };
 }
 
-const ENEMY_STATS: Record<EnemyType, { w: number; h: number; speed: number; stompable: boolean; hp: number }> = {
+export const ENEMY_STATS: Record<EnemyType, { w: number; h: number; speed: number; stompable: boolean; hp: number }> = {
   skeleton: { w: 46, h: 84, speed: 70, stompable: true, hp: 1 },
   'ice-wolf': { w: 86, h: 58, speed: 110, stompable: true, hp: 1 },
   'ice-warrior': { w: 52, h: 92, speed: 60, stompable: true, hp: 2 },

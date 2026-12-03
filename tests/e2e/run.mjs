@@ -1,0 +1,218 @@
+/**
+ * Tests de bout en bout CHANNEL 10 : vrais navigateurs (contextes isolés) + vrai serveur Colyseus.
+ * Prérequis : `npm run dev` (web :3000 + serveur :2567) déjà lancé.
+ *   BASE_URL=http://localhost:3000 node tests/e2e/run.mjs [--only=nom] [--shots=dossier]
+ */
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import net from 'node:net';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); }
+
+const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
+const SHOTS = args.shots || 'test-results/e2e';
+mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms = 10000, label = 'condition') {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { const v = await f(); if (v) return v; await sleep(100); }
+  throw new Error(`délai dépassé : ${label}`);
+}
+function assert(c, m) { if (!c) throw new Error(m); }
+
+/** Proxy TCP qui retarde chaque paquet de `ms` dans les deux sens (latence réseau réelle pour WebSocket). */
+function latencyProxy(port, target, ms) {
+  const server = net.createServer((client) => {
+    const upstream = net.connect(target.port, target.host);
+    const pipe = (from, to) => from.on('data', (d) => setTimeout(() => { if (!to.destroyed) to.write(d); }, ms));
+    pipe(client, upstream); pipe(upstream, client);
+    const end = () => { client.destroy(); upstream.destroy(); };
+    client.on('error', end); upstream.on('error', end); client.on('close', end); upstream.on('close', end);
+  });
+  return new Promise((r) => server.listen(port, () => r(server)));
+}
+
+const SERVER = new URL((process.env.SERVER_URL || 'ws://localhost:2567').replace(/^ws/, 'http'));
+let proxyPort = 0;
+async function newPlayer(browser, name, latency = 0) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  let url = BASE;
+  if (latency) {
+    if (!proxyPort) { proxyPort = 2600 + Math.floor(Math.random() * 300); await latencyProxy(proxyPort, { host: SERVER.hostname, port: Number(SERVER.port) }, latency); }
+    url = `${BASE}/?server=ws://localhost:${proxyPort}`;
+  }
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('menuitem', { name: /Jouer/ }).click({ timeout: 15000 });
+  await page.getByLabel('Pseudo').fill(name);
+  return { ctx, page, name, errors };
+}
+
+/** État du jeu exposé par le client (lecture seule, pour les tests). */
+const state = (p) => p.page.evaluate(() => {
+  const c = window.__c10?.ctrl; const st = c?.lastRenderState;
+  if (!st) return null;
+  return { me: c.myId, zone: st.zone, phase: st.phase, corrections: c.correctionCount, players: st.players.map((x) => ({ id: x.id, x: x.x, y: x.y, status: x.status, name: x.name })) };
+});
+
+async function setupGame(browser, n, latency = 0) {
+  const players = [];
+  const host = await newPlayer(browser, 'Hôte', latency);
+  players.push(host);
+  await host.page.getByRole('button', { name: 'Créer un salon privé' }).click();
+  const codeEl = host.page.locator('.code-badge');
+  await codeEl.waitFor({ timeout: 10000 });
+  const code = (await codeEl.textContent()).trim();
+  for (let i = 1; i < n; i++) {
+    const p = await newPlayer(browser, `Joueur${i + 1}`, latency);
+    await p.page.getByLabel('Code du salon').fill(code);
+    await p.page.getByRole('button', { name: 'Rejoindre' }).click();
+    await p.page.locator('.code-badge').waitFor({ timeout: 10000 });
+    players.push(p);
+  }
+  try {
+    await until(async () => (await host.page.locator('.card:not(.empty)').count()) === n, 10000, 'cartes joueurs');
+    for (const p of players) await p.page.getByRole('button', { name: 'Prêt !' }).click();
+    const start = host.page.getByRole('button', { name: 'Lancer la partie' });
+    await until(() => start.isEnabled({ timeout: 2000 }).catch(() => false), 10000, 'bouton lancer actif');
+    await start.click();
+    for (const p of players) await until(async () => (await state(p))?.players.length === n, 30000, `jeu chargé (${p.name})`);
+  } catch (e) {
+    for (const [i, p] of players.entries()) await p.page.screenshot({ path: `${SHOTS}/fail-setup-${i}.png` }).catch(() => {});
+    await teardown(players);
+    throw e;
+  }
+  return { players, code };
+}
+async function teardown(players) { for (const p of players) await p.ctx.close().catch(() => {}); }
+
+async function hold(page, key, ms) { await page.keyboard.down(key); await sleep(ms); await page.keyboard.up(key); }
+
+async function test(name, f) {
+  if (args.only && !name.includes(args.only)) return;
+  const t0 = Date.now();
+  try { await f(); results.push({ name, ok: true, ms: Date.now() - t0 }); console.log(`✓ ${name} (${Date.now() - t0} ms)`); }
+  catch (e) { results.push({ name, ok: false, err: e.message }); console.log(`✗ ${name}\n   ${e.message}`); }
+}
+
+const browser = await chromium.launch();
+
+for (const n of [2, 3, 4]) {
+  await test(`${n} clients réels : salon, lancement, mouvements synchronisés`, async () => {
+    const { players } = await setupGame(browser, n);
+    try {
+      const s0 = await state(players[0]);
+      // chaque joueur avance ; les autres doivent voir son déplacement via le serveur
+      for (let i = 0; i < n; i++) {
+        const me = (await state(players[i])).me;
+        const before = (await state(players[(i + 1) % n])).players.find((p) => p.id === me).x;
+        await hold(players[i].page, 'KeyD', 700);
+        await until(async () => (await state(players[(i + 1) % n])).players.find((p) => p.id === me).x > before + 80, 5000, `déplacement de ${players[i].name} vu par un autre client`);
+      }
+      assert(s0.zone === 0, 'zone initiale');
+      await players[0].page.screenshot({ path: `${SHOTS}/game-${n}p.png` });
+      for (const p of players) assert(p.errors.length === 0, `erreurs console chez ${p.name}: ${p.errors.join(' | ')}`);
+    } finally { await teardown(players); }
+  });
+}
+
+await test('saut (Espace) et chute dans le vide : mort puis réapparition au point de départ', async () => {
+  const { players } = await setupGame(browser, 2);
+  try {
+    const [a] = players;
+    const me = (await state(a)).me;
+    const y0 = (await state(a)).players.find((p) => p.id === me).y;
+    await a.page.keyboard.press('Space');
+    await until(async () => (await state(a)).players.find((p) => p.id === me).y < y0 - 60, 3000, 'saut visible');
+    await sleep(800);
+    // courir vers la fosse (x≈1100) en sautant la marche de pierre (x≈620)
+    await a.page.keyboard.down('KeyD');
+    let hopped = false;
+    await until(async () => {
+      const p = (await state(a)).players.find((x) => x.id === me);
+      if (!hopped && p.x > 470) { hopped = true; await a.page.keyboard.press('Space'); }
+      return p.status === 'dead';
+    }, 10000, 'mort dans la fosse');
+    await a.page.keyboard.up('KeyD');
+    await until(async () => { const p = (await state(a)).players.find((x) => x.id === me); return p.status === 'alive' && p.x < 600; }, 6000, 'réapparition');
+  } finally { await teardown(players); }
+});
+
+await test('déconnexion / reconnexion : rechargement de la page pendant la partie', async () => {
+  const { players } = await setupGame(browser, 2);
+  try {
+    const [a, b] = players;
+    const bid = (await state(b)).me;
+    await b.page.reload({ waitUntil: 'domcontentloaded' });
+    await until(async () => (await state(a))?.players.find((p) => p.id === bid)?.status === 'away', 8000, 'absent vu par A');
+    await until(async () => (await state(b))?.me === bid, 20000, 'B reprend sa session');
+    await until(async () => (await state(a)).players.find((p) => p.id === bid)?.status === 'alive', 8000, 'B de retour vu par A');
+  } finally { await teardown(players); }
+});
+
+await test('latence 150 ms : prédiction locale réactive, réconciliation stable', async () => {
+  const { players } = await setupGame(browser, 2, 150);
+  try {
+    const [a, b] = players;
+    const me = (await state(a)).me;
+    const x0 = (await state(a)).players.find((p) => p.id === me).x;
+    await a.page.keyboard.down('KeyD');
+    await sleep(120); // moins que la latence aller : seule la prédiction peut avoir bougé le joueur
+    const xEarly = (await state(a)).players.find((p) => p.id === me).x;
+    await sleep(900);
+    await a.page.keyboard.up('KeyD');
+    await sleep(800);
+    const sa = await state(a), sb = await state(b);
+    const xa = sa.players.find((p) => p.id === me).x, xb = sb.players.find((p) => p.id === me).x;
+    assert(xEarly > x0 + 5, `la prédiction locale doit réagir avant la réponse serveur (x0=${x0}, early=${xEarly})`);
+    assert(Math.abs(xa - xb) < 12, `positions convergentes entre clients (A=${xa}, B=${xb})`);
+    console.log(`   corrections de réconciliation : ${sa.corrections}`);
+  } finally { await teardown(players); }
+});
+
+await test('triche : messages forgés depuis la console sans effet sur la progression', async () => {
+  const { players } = await setupGame(browser, 2);
+  try {
+    const [a] = players;
+    await a.page.evaluate(() => {
+      const room = window.__c10.ctrl.net.room;
+      room.send('victory', { episode: 1 }); room.send('zone', 5); room.send('complete');
+      room.send('i', [1, 999999]); room.send('episode', 9);
+    });
+    await sleep(800);
+    const s = await state(a);
+    assert(s.zone === 0 && s.phase === 'playing', 'la zone et la phase ne doivent pas changer');
+    const prog = await a.page.evaluate(async () => (await fetch(`http://localhost:2567/progress/${localStorage.getItem('c10.profileId')}`)).json());
+    assert(prog.fragments.length === 0, 'aucun fragment débloqué');
+  } finally { await teardown(players); }
+});
+
+await test('entraînement solo hors ligne (phase 1)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  await page.goto(BASE);
+  await page.getByRole('menuitem', { name: /Entraînement/ }).click({ timeout: 15000 });
+  await page.getByRole('menuitem', { name: /Commencer/ }).click();
+  const p = { page };
+  await until(async () => (await state(p))?.players.length === 1, 30000, 'entraînement chargé');
+  const x0 = (await state(p)).players[0].x;
+  await hold(page, 'ArrowRight', 500);
+  assert((await state(p)).players[0].x > x0 + 60, 'flèches fonctionnelles');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Pause' }).waitFor();
+  await page.screenshot({ path: `${SHOTS}/pause.png` });
+  await ctx.close();
+});
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} tests e2e réussis`);
+process.exit(failed.length ? 1 : 0); // ferme aussi le proxy éventuel
