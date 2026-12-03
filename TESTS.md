@@ -1,0 +1,88 @@
+# Tests exécutés et limites
+
+Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 3 décembre 2026.
+
+## Résultats
+
+| Suite | Commande | Résultat |
+| --- | --- | --- |
+| Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
+| Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
+| Simulation et règles coop | `npm test -w @channel10/shared` | **29 / 29** |
+| Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **12 / 12** |
+| Navigateurs réels, serveurs de dev | `npm run test:e2e` | **8 / 8** |
+| Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **8 / 8** |
+
+### Simulation (`packages/shared/test`)
+
+- **Physique** : stabilité au sol, saut variable (≈ 148 px), coyote time, pas de traversée de mur à pleine vitesse, plateformes traversables par le bas, échelles, vitesse bornée par la simulation.
+- **Coopération** :
+  - tenir sur la tête d'un coéquipier ;
+  - courte échelle (F) indispensable pour le mur de 300 px ;
+  - levier persistant qui déroule une échelle ;
+  - caisse : porter, poser, pousser et s'en servir de marche ;
+  - plaques simultanées ;
+  - solution **à 2 joueurs** de la forteresse (caisse sur une plaque + joueur sur l'autre) ;
+  - pont-levis.
+- **Froid et chaleur** : torche, braseros qui ouvrent la herse, gel loin de la chaleur.
+- **Glace fragile** : cède plus vite à deux, puis se reforme.
+- **Dégâts et réapparition** :
+  - à terre, puis réanimation ;
+  - mort, puis checkpoint ;
+  - équipe éliminée, puis zone réinitialisée.
+- **Sortie de zone** :
+  - tous les joueurs actifs sont requis ;
+  - un joueur absent ne bloque pas.
+- **Anti-blocage** : une caisse ou une torche tombée dans le vide réapparaît.
+- **Ennemis et poursuite** : le front de glace avance, puis réapparition près d'un coéquipier ; écrasement d'un squelette.
+- **Fin** : victoire au portail du Mur ; entraînement jouable en solo.
+
+### Serveur (`apps/server/test`), avec de vrais clients `colyseus.js`
+
+- **Salon** :
+  - code à 5 caractères, avatars uniques, 5e joueur refusé ;
+  - un avatar déjà pris est refusé ;
+  - lancement réservé à l'hôte, avec 2 joueurs prêts au minimum ;
+  - impossible de rejoindre une partie lancée.
+- **Entrées** :
+  - acquittement des numéros de séquence ;
+  - inonder d'entrées ne fait pas aller plus vite ;
+  - un flot abusif est expulsé (code 4002).
+- **Triche** : des messages forgés (`victory`, `zone`, `complete`, `episode` indisponible) restent sans effet.
+- **Victoire** : validée par la simulation serveur ; le résultat est diffusé et le fragment enregistré.
+- **Départs et reconnexion** :
+  - reconnexion dans le délai de grâce ;
+  - transfert d'hôte ;
+  - en cours de partie, retour au salon s'il reste moins de 2 joueurs ;
+  - à 3 joueurs, la partie continue à 2.
+
+### Navigateurs réels (`tests/e2e/run.mjs`), un contexte isolé par joueur
+
+1. 2, 3 et 4 clients : création du salon, saisie du code, prêts, lancement. Chaque joueur se déplace et un **autre** client voit ce déplacement via le serveur. Aucune erreur console.
+2. Saut à l'Espace, puis chute dans une fosse : mort, puis réapparition au départ.
+3. Rechargement de la page en pleine partie : le joueur apparaît « absent » chez l'autre, puis reprend sa session et redevient actif.
+4. Latence réelle de 150 ms dans chaque sens (proxy TCP) :
+   - la prédiction locale fait bouger le joueur avant toute réponse serveur ;
+   - positions convergentes entre clients (écart < 12 px) ;
+   - 4 à 5 corrections de réconciliation sur le test.
+5. Messages forgés depuis la console du navigateur : la zone et la phase sont inchangées, aucun fragment n'est enregistré.
+6. Entraînement solo hors ligne : déplacement aux flèches, pause locale.
+
+Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifier le terrain, les props, les échelles, la herse, la glace, les ennemis, l'obscurité du souterrain et le front de glace de la poursuite.
+
+## Limites connues
+
+- **Pas de déploiement.** Rien n'a été déployé sur Vercel ni sur Railway ; les instructions du README n'ont pas été vérifiées sur ces plateformes.
+- **Pas de partie complète automatisée dans le navigateur.**
+  - La victoire est testée côté serveur, en plaçant les joueurs dans le portail de la simulation.
+  - Les énigmes sont validées par des scénarios unitaires sur la simulation partagée.
+  - L'épisode n'a pas été joué de bout en bout par des humains à 2, 3 ou 4 joueurs.
+- **Solutions à 3 et 4 joueurs non testées zone par zone.** Les obstacles sont conçus pour être franchissables à 2 joueurs, et les tests coop vérifient ces solutions à 2. Les configurations à 3 et 4 joueurs reposent sur les mêmes mécaniques mais ne sont pas testées zone par zone ; l'équilibrage reste à faire en jeu réel.
+- **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`) indexé par un identifiant anonyme stocké dans le navigateur. Pas de comptes ; Supabase n'est pas intégré.
+- **Latence simulée.** Le test de latence passe par un proxy local ; aucune mesure sur un vrai réseau distant, ni avec perte de paquets.
+- **Rendu headless.** En headless, le rendu tourne vers 20 images/s, ce qui ne reflète pas la fluidité réelle. La simulation reste à pas fixe de 60 Hz quel que soit le taux d'affichage.
+- **Assets.**
+  - Certaines poses viennent d'un découpage automatique des planches ; voir `art/checks/animations-contact.png`.
+  - La herse, le pont-levis, le mur de glace de la poursuite et les particules sont dessinés en code faute d'asset dédié.
+  - Les sons sont synthétisés (WebAudio), sans fichiers audio.
+- **Bureau uniquement.** Le jeu se joue au clavier, sur ordinateur ; le mobile n'est pas pris en charge.

@@ -1,0 +1,108 @@
+# CHANNEL 10
+
+Jeu de plateforme 2D cartoon, **coopératif en ligne de 2 à 4 joueurs**. Le jeu complet tient dans une télévision rétro ; chaque épisode est une chaîne.
+Épisode 1 jouable : **Winter is Coming** (6 zones). Épisodes 2 à 10 : affichés « à venir », verrouillés.
+
+## Architecture
+
+```
+apps/web        Next.js 15 + React 19 + Phaser 3 (client uniquement, ssr:false) — déployable sur Vercel
+apps/server     Node + Colyseus 0.16 — serveur temps réel AUTORITAIRE (WebSocket persistant, Railway)
+packages/shared Simulation déterministe partagée : physique, règles coop, niveaux, protocole
+tools/          prepare_assets.py : découpe/nettoyage des assets sources -> apps/web/public/assets
+art/source      Assets originaux (non servis)        art/checks : planches de contrôle visuelles
+tests/e2e       Tests navigateurs réels (Playwright) contre un vrai serveur
+documentation/  Game design, assets, cahier des charges
+```
+
+**Réseau.** Le serveur simule le monde à 60 Hz (`packages/shared/src/world.ts`) et consomme au plus une entrée par joueur et par tick (file bornée). Les clients n'envoient que des *entrées* (bits de touches numérotés), jamais de positions ni d'événements de jeu. Le serveur diffuse un instantané toutes les 3 ticks (20 Hz).
+Côté client : prédiction locale du joueur avec le **même code** que le serveur (`stepPlayerMovement`), réconciliation par rejeu des entrées non acquittées, lissage de l'erreur visuelle, interpolation des autres entités (110 ms de retard). Phaser ne fait que le rendu : aucune physique Arcade.
+
+**Autorité.** Plaques, leviers, caisses, ponts, glace, ennemis, dégâts, chaleur, checkpoints, réanimation, portail de fin de zone et victoire sont décidés par le serveur. La progression (fragments, étoiles, temps) n'est enregistrée qu'à la victoire validée par la simulation serveur. Les messages inconnus sont ignorés, le débit est limité (90 msg/s, expulsion code 4002 en cas d'abus).
+
+**Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
+
+**Invités.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`. Supabase n'est pas utilisé (prévu plus tard, optionnel).
+
+## Commandes locales
+
+Prérequis : Node ≥ 20.9 (testé avec Node 22), npm 10.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Ouvre le client sur http://localhost:3000 et le serveur sur ws://localhost:2567. Pour jouer à plusieurs en local, ouvrez plusieurs fenêtres (dont une en navigation privée, pour avoir un profil distinct).
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm test
+```
+
+Tests unitaires de simulation/coop (vitest) et tests serveur avec de vrais clients Colyseus.
+
+```bash
+npm run test:e2e
+```
+
+Tests en navigateurs réels ; nécessite `npm run dev` (ou les builds de production) déjà lancé. Options : `--only=<texte>`, `BASE_URL=…`.
+
+```bash
+npm run build
+```
+
+```bash
+npm run assets
+```
+
+Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Python 3 + Pillow).
+
+### Contrôles
+
+| Action | Touches |
+| --- | --- |
+| Bouger | Q/D, A/D, ← / → |
+| Sauter | Espace, Z/W, ↑ |
+| Grimper / descendre | Z/W/↑, S/↓ (échelles) ; S + Espace traverse une plateforme |
+| Interagir (levier, caisse, torche, réanimer) | E |
+| Coopération (courte échelle) | F |
+| Pause locale (ne fige pas les autres) | Échap ou P |
+
+### Aperçu développeur
+
+`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 en solo hors ligne via « Entraînement ». Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
+`?server=wss://hote` force l'URL du serveur temps réel (utilisé par le test de latence).
+
+## Déploiement (non effectué)
+
+> Aucun déploiement n'a été réalisé dans cette session. Les étapes ci-dessous sont la marche à suivre ; elles n'ont pas été vérifiées sur Vercel ni Railway.
+
+**Serveur → Railway** (service Node persistant, jamais une fonction Vercel) :
+- Build : `npm install && npm run build -w @channel10/server`
+- Start : `npm start -w @channel10/server`
+- Variables (voir `apps/server/.env.example`) : `PORT` (fourni par Railway), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
+- Contrôle : `GET /health` renvoie `{"ok":true,…}`.
+
+**Client → Vercel** :
+- Root directory : `apps/web` (Vercel détecte Next.js ; les workspaces npm sont installés depuis la racine).
+- Variable : `NEXT_PUBLIC_SERVER_URL=wss://votre-serveur.up.railway.app`. C'est la seule variable côté client et elle n'est pas secrète.
+
+## Ajouter un épisode
+
+1. Créer `packages/shared/src/levels/epXX/zones.ts` avec des zones décrites par le `ZoneBuilder` (`ground`, `block`, `plat`, `pit`, `add(...)` pour les entités : `crate`, `plate`, `lever`, `gate`, `drawbridge`, `ladder`, `fragileIce`, `spikes`, `torch`, `brazier`, `checkpoint`, `enemy`, `hint`). Les conditions (`on`/`all`/`any`/`not`) relient leviers et plaques aux portes, ponts et échelles.
+2. L'enregistrer dans `packages/shared/src/levels/index.ts` et passer `available: true` dans `EPISODES` (`constants.ts`).
+3. Ajouter ses assets dans `art/source`, déclarer leur découpe dans `tools/prepare_assets.py`, puis lancer `npm run assets`.
+4. Écrire les scénarios coop dans `packages/shared/test/` (chemin valide à 2, 3 et 4 joueurs).
+
+Aucun code serveur ni client spécifique n'est nécessaire : le serveur, le rendu et le HUD lisent les données de niveau.
+
+## Tests et limites
+
+Voir [TESTS.md](TESTS.md) pour la liste des tests réellement exécutés, leurs résultats et les limites connues.

@@ -52,7 +52,7 @@ export function GameView(props: Props) {
     (async () => {
       try {
         const manifest: Manifest = await (await fetch('/assets/manifest.json')).json();
-        const Phaser = (await import('phaser')).default;
+        const Phaser = await import('phaser');
         const { PlayScene } = await import('@/game/PlayScene');
         if (cancelled || !host.current) return;
         game = new Phaser.Game({
@@ -146,8 +146,8 @@ export function GameView(props: Props) {
           )}
           {hud.st.phase === 'wipe' && <div className="banner">Équipe éliminée — reprise de la zone…</div>}
           {hud.st.phase === 'transition' && <div className="banner">Zone suivante…</div>}
-          {hud.me?.status === 'down' && <div className="banner" style={{ fontSize: 28 }}>À terre ! Un coéquipier peut vous relever (F) · {Math.ceil(hud.me.statusTimer / 60)} s</div>}
-          {hud.me?.status === 'dead' && <div className="banner" style={{ fontSize: 28 }}>Retour au checkpoint dans {Math.ceil(hud.me.statusTimer / 60)} s…</div>}
+          {hud.st.phase === 'playing' && hud.me?.status === 'down' && <div className="banner" style={{ fontSize: 28 }}>À terre ! Un coéquipier peut vous relever (F) · {Math.ceil(hud.me.statusTimer / 60)} s</div>}
+          {hud.st.phase === 'playing' && hud.me?.status === 'dead' && <div className="banner" style={{ fontSize: 28 }}>Retour au checkpoint dans {Math.ceil(hud.me.statusTimer / 60)} s…</div>}
           {hud.prompt && <div className="prompt" dangerouslySetInnerHTML={{ __html: hud.prompt }} />}
           {settings.showHints && hud.hint && <div className="hint">{hud.hint}</div>}
           {isOnline && <div className={`netbadge${net.status !== 'connected' || net.ping > 200 ? ' bad' : ''}`}>{net.status === 'reconnecting' ? 'Reconnexion…' : `${net.ping} ms`}</div>}

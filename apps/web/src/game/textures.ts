@@ -1,5 +1,5 @@
 'use client';
-import type Phaser from 'phaser';
+import type * as Phaser from 'phaser';
 
 export interface Manifest {
   characters: Record<string, AnimEntry>;

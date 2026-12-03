@@ -151,8 +151,10 @@ await test('déconnexion / reconnexion : rechargement de la page pendant la part
   try {
     const [a, b] = players;
     const bid = (await state(b)).me;
+    // observé dans la page de A à chaque frame : l'absence peut ne durer qu'un instant si le rechargement est rapide
+    const sawAway = a.page.waitForFunction((id) => window.__c10.ctrl.lastRenderState?.players.find((p) => p.id === id)?.status === 'away', bid, { timeout: 8000, polling: 'raf' });
     await b.page.reload({ waitUntil: 'domcontentloaded' });
-    await until(async () => (await state(a))?.players.find((p) => p.id === bid)?.status === 'away', 8000, 'absent vu par A');
+    await sawAway.catch(() => { throw new Error('délai dépassé : absent vu par A'); });
     await until(async () => (await state(b))?.me === bid, 20000, 'B reprend sa session');
     await until(async () => (await state(a)).players.find((p) => p.id === bid)?.status === 'alive', 8000, 'B de retour vu par A');
   } finally { await teardown(players); }

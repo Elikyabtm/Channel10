@@ -1,5 +1,5 @@
 'use client';
-import Phaser from 'phaser';
+import * as Phaser from 'phaser';
 import {
   CRATE_SIZE, ENEMY_STATS, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, entitiesOf, evalCondition, type EntityDef, type GameEvent, type ZoneDef,
 } from '@channel10/shared';
@@ -42,7 +42,8 @@ export class PlayScene extends Phaser.Scene {
   ice = new Map<string, Phaser.GameObjects.Image>();
   spikes = new Map<string, Phaser.GameObjects.TileSprite>();
   exitSprite: Phaser.GameObjects.Image | null = null;
-  chaseWall: Phaser.GameObjects.TileSprite | null = null;
+  chaseWall: Phaser.GameObjects.Image | null = null;
+  chaseBody: Phaser.GameObjects.Rectangle | null = null;
   chaseFx: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   darkness: Phaser.GameObjects.RenderTexture | null = null;
   lightSpots: { x: number; y: number; r: number }[] = [];
@@ -97,7 +98,7 @@ export class PlayScene extends Phaser.Scene {
     for (const o of this.zoneObjects) o.destroy();
     this.zoneObjects = [];
     for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes] as Map<string, unknown>[]) m.clear();
-    this.exitSprite = null; this.chaseWall = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
+    this.exitSprite = null; this.chaseWall = null; this.chaseBody = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
   }
   private own<T extends Phaser.GameObjects.GameObject>(o: T): T { this.zoneObjects.push(o); return o; }
 
@@ -148,7 +149,9 @@ export class PlayScene extends Phaser.Scene {
       this.darkness = this.own(this.add.renderTexture(0, 0, VIEW_W, VIEW_H).setOrigin(0, 0).setScrollFactor(0).setDepth(42));
     }
     if (z.chase) {
-      this.chaseWall = this.own(this.add.tileSprite(0, 0, 1400, z.height, 'icewall').setOrigin(1, 0).setDepth(25).setVisible(false));
+      // front de glace : corps uni + un seul bord dentelé (pas de répétition en colonnes)
+      this.chaseBody = this.own(this.add.rectangle(0, 0, 2400, z.height, 0x284a8c, 0.93).setOrigin(1, 0).setDepth(25).setVisible(false));
+      this.chaseWall = this.own(this.add.image(0, 0, 'icewall').setOrigin(1, 0).setDisplaySize(256, z.height).setDepth(25).setVisible(false));
       this.chaseFx = this.own(this.add.particles(0, 0, 'shard', { lifespan: 900, speedX: { min: 60, max: 260 }, speedY: { min: -200, max: 60 }, gravityY: 500, scale: { min: 0.6, max: 1.4 }, quantity: 2, frequency: 50, emitting: false }));
       this.chaseFx.setDepth(26);
     }
@@ -477,9 +480,10 @@ export class PlayScene extends Phaser.Scene {
     if (!this.chaseWall) return;
     const on = st.chase !== null;
     this.chaseWall.setVisible(on);
+    this.chaseBody!.setVisible(on);
     if (on) {
       this.chaseWall.x = st.chase! + 40;
-      this.chaseWall.tilePositionY -= 0.6;
+      this.chaseBody!.x = st.chase! + 40 - 250;
       this.chaseFx!.emitting = true;
       this.chaseFx!.setPosition(st.chase! + 20, 700);
     } else this.chaseFx!.emitting = false;
