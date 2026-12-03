@@ -3,18 +3,24 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "concurrently -n server,web -c magenta,cyan \"npm run dev -w @channel10/server\" \"npm run dev -w @channel10/web\"",
     "build": "npm run build -w @channel10/server && npm run build -w @channel10/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "node tests/e2e/run.mjs",
-    "assets": "python3 -I tools/prepare_assets.py ."
+    "assets": "python3 -I tools/prepare_assets.py .",
+    "start": "npm start -w @channel10/server"
   },
   "devDependencies": {
     "concurrently": "9.2.1",
     "typescript": "5.9.3"
   },
-  "engines": { "node": ">=20.9" }
+  "engines": {
+    "node": "22.x"
+  }
 }
