@@ -199,7 +199,7 @@ await test('triche : messages forgés depuis la console sans effet sur la progre
   } finally { await teardown(players); }
 });
 
-await test('partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour accueil', async () => {
+await test('partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour au checkpoint, retour accueil', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
   const p = { ctx, page, errors: [] };
@@ -223,6 +223,10 @@ await test('partie solo en ligne : lancement seul, déplacement, pause qui fige 
     await sleep(400); const t1 = await tick(); await sleep(800); const t2 = await tick();
     assert(t1 === t2, `le serveur doit être figé pendant la pause (${t1} -> ${t2})`);
     await p.page.screenshot({ path: `${SHOTS}/solo-pause.png` });
+    // « Revenir au dernier checkpoint » : reprend la partie et le serveur replace le joueur au départ
+    await p.page.getByRole('menuitem', { name: /dernier checkpoint/ }).click();
+    await until(async () => (await state(p)).players[0].x < x0 + 40, 5000, 'retour au checkpoint validé par le serveur');
+    await p.page.getByRole('button', { name: /Menu pause/ }).click();
     await p.page.getByRole('menuitem', { name: /accueil/ }).click();
     await p.page.getByRole('menuitem', { name: /Multijoueur/ }).waitFor({ timeout: 8000 });
     assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);

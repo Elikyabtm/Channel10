@@ -8,7 +8,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **37 / 37** |
+| Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
 | Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **17 / 17** |
 | Navigateurs réels, serveurs de dev | `npm run test:e2e` | **9 / 9** |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **9 / 9** |
@@ -36,6 +36,13 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 - **Anti-blocage** : une caisse ou une torche tombée dans le vide réapparaît.
 - **Ennemis et poursuite** : le front de glace avance, puis réapparition près d'un coéquipier ; écrasement d'un squelette.
 - **Fin** : victoire au portail du Mur ; entraînement jouable en solo.
+
+### Torche, braseros et checkpoints (`packages/shared/test/checkpoints.test.ts`, 7 tests)
+
+- Allumer un brasero en fait le point de reprise ; un brasero en arrière ne remplace pas un checkpoint plus avancé.
+- Mourir avec la torche : elle revient au joueur à sa réapparition, sauf si un coéquipier l'a ramassée.
+- Une torche tombée dans le vide revient au dernier brasero allumé.
+- « Revenir au dernier checkpoint » : la torche est conservée, la demande est refusée si elle est répétée en moins de 3 s, si le joueur est mort ou pendant la poursuite.
 
 ### Parcours complet de l'épisode 1 (`packages/shared/test/playthrough.test.ts`)
 
@@ -98,7 +105,7 @@ Un test d'un saut dans le navigateur échouait environ une fois sur cinq. Cause 
    - positions convergentes entre clients (écart < 12 px) ;
    - 4 à 5 corrections de réconciliation sur le test.
 5. Messages forgés depuis la console du navigateur : la zone et la phase sont inchangées, aucun fragment n'est enregistré.
-6. Partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, retour à l'accueil.
+6. Partie solo en ligne : lancement seul, déplacement, pause qui fige la partie, « Revenir au dernier checkpoint » (le serveur replace le joueur), retour à l'accueil.
 7. Entraînement hors ligne (outil de développement `?dev=1`) : déplacement aux flèches, pause.
 
 Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifier le terrain, les props, les échelles, la herse, la glace, les ennemis, l'obscurité du souterrain et le front de glace de la poursuite.

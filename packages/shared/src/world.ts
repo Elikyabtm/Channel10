@@ -116,6 +116,12 @@ export class World {
   chaseX = 0;
   chaseOn = false;
   events: GameEvent[] = [];
+  /** Où une torche tombée dans l'eau / le vide revient : dernier brasero allumé avec elle (sinon sa place d'origine). */
+  torchHome = new Map<string, { x: number; y: number }>();
+  /** Torche tenue par un joueur au moment de sa mort : elle lui est rendue à la réapparition si personne ne l'a prise. */
+  private torchAtDeath = new Map<string, string>();
+  /** Dernier retour volontaire au checkpoint (tick), pour éviter les abus. */
+  private lastCpReturn = new Map<string, number>();
   stats: WorldStats = { ticks: 0, deaths: 0, wipes: 0, stars: 0 };
   /** Fragment(s) remportés : rempli à la victoire. */
   completed = false;
@@ -177,6 +183,8 @@ export class World {
     });
     this.ice = entitiesOf(z, 'fragileIce').map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.w, stress: 0, broken: 0 }));
     this.torches = entitiesOf(z, 'torch').map((t) => ({ id: t.id, x: t.x, y: t.y, holder: null }));
+    this.torchHome.clear();
+    this.torchAtDeath.clear();
     this.switches = new Set(entitiesOf(z, 'brazier').filter((b) => b.lit).map((b) => b.id));
     if (this.solo) this.switches.add(SOLO_SWITCH);
     this.gates = {};
@@ -284,7 +292,12 @@ export class World {
     if (ePressed) {
       if (p.carrying?.startsWith('torch:')) {
         const br = entitiesOf(this.zone, 'brazier').find((b) => !this.switches.has(b.id) && near(b.x, b.y - 40, 90));
-        if (br) { this.switches.add(br.id); p.actionTimer = 20; this.events.push({ t: 'lit', p: p.id, e: br.id, x: br.x, y: br.y }); }
+        if (br) {
+          this.switches.add(br.id); p.actionTimer = 20; this.events.push({ t: 'lit', p: p.id, e: br.id, x: br.x, y: br.y });
+          // un brasero allumé sert aussi de point de reprise, et de nouvelle place pour la torche
+          this.torchHome.set(p.carrying.slice(6), { x: br.x + 50, y: br.y });
+          this.setCheckpoint(br.id, br.x, br.y);
+        }
         else this.dropCarried(p);
       } else if (p.carrying) {
         this.dropCarried(p);
@@ -391,7 +404,8 @@ export class World {
         const r = { x: t.x - 10, y: t.y - 40, w: 20, h: 40 };
         if (this.zone.killZones.some((k) => overlaps(r, k)) || t.y > this.zone.height) {
           const def = this.zone.entities.find((e) => e.id === t.id) as Ent<'torch'> | undefined;
-          if (def) { t.x = def.x; t.y = def.y; }
+          const home = this.torchHome.get(t.id) ?? def;
+          if (home) { t.x = home.x; t.y = home.y; }
         }
         continue;
       }
@@ -584,13 +598,34 @@ export class World {
       if (this.activeCheckpoint === cp.id) continue;
       const r = { x: cp.x - 50, y: cp.y - 160, w: 100, h: 170 };
       if ([...this.players.values()].some((p) => p.status === 'alive' && overlaps(r, { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }))) {
-        // un checkpoint plus en arrière ne remplace pas un checkpoint plus avancé
-        const cur = this.zone.entities.find((e) => e.id === this.activeCheckpoint) as Ent<'checkpoint'> | undefined;
-        if (cur && cur.x > cp.x) continue;
-        this.activeCheckpoint = cp.id;
-        this.events.push({ t: 'checkpoint', e: cp.id, x: cp.x, y: cp.y });
+        this.setCheckpoint(cp.id, cp.x, cp.y);
       }
     }
+  }
+
+  /** Active un point de reprise (drapeau ou brasero), sauf s'il est en arrière du point actuel. */
+  private setCheckpoint(id: string, x: number, y: number) {
+    const cur = this.activeCheckpoint ? this.zone.entities.find((e) => e.id === this.activeCheckpoint) as { x: number } | undefined : undefined;
+    if (cur && cur.x > x) return;
+    this.activeCheckpoint = id;
+    this.events.push({ t: 'checkpoint', e: id, x, y });
+  }
+
+  /**
+   * Retour volontaire au dernier checkpoint (joueur bloqué). Validé ici : vivant, partie en cours,
+   * pas pendant la poursuite, au plus une fois toutes les 3 s. Ne soigne pas ; la torche tenue suit le joueur.
+   */
+  returnToCheckpoint(id: string): boolean {
+    const p = this.players.get(id);
+    if (!p || p.status !== 'alive' || this.phase !== 'playing' || this.zone.chase) return false;
+    const last = this.lastCpReturn.get(id);
+    if (last !== undefined && this.tick - last < 3 * TICK_RATE) return false;
+    this.lastCpReturn.set(id, this.tick);
+    if (p.carrying?.startsWith('crate:')) this.dropCarried(p);
+    this.placeAtSpawn(p, this.spawnPoint(p.slot));
+    p.invul = Math.max(p.invul, 30);
+    this.events.push({ t: 'respawn', p: p.id });
+    return true;
   }
 
   private updateAnims() {
@@ -647,6 +682,7 @@ export class World {
 
   kill(p: PlayerState) {
     if (p.status === 'dead' || p.status === 'away') return;
+    if (p.carrying?.startsWith('torch:')) this.torchAtDeath.set(p.id, p.carrying.slice(6));
     this.dropCarried(p);
     p.status = 'dead'; p.statusTimer = DEAD_TICKS; p.hp = 0; p.vx = 0; p.vy = 0; p.deaths++; p.reviveProgress = 0;
     this.stats.deaths++;
@@ -658,10 +694,21 @@ export class World {
     if (this.zone.respawnMode === 'teammate') {
       const mates = this.activePlayers().filter((o) => o !== p && o.status === 'alive' && o.onGround);
       const mate = mates.sort((a, b) => b.x - a.x)[0];
-      if (mate) { p.x = mate.x; p.y = mate.y; p.vx = 0; p.vy = 0; this.events.push({ t: 'respawn', p: p.id }); return; }
+      if (mate) { p.x = mate.x; p.y = mate.y; p.vx = 0; p.vy = 0; this.events.push({ t: 'respawn', p: p.id }); this.giveBackTorch(p); return; }
     }
     this.placeAtSpawn(p, this.spawnPoint(p.slot));
     this.events.push({ t: 'respawn', p: p.id });
+    this.giveBackTorch(p);
+  }
+
+  /** La torche que le joueur tenait en mourant lui revient, si personne ne l'a ramassée entre-temps. */
+  private giveBackTorch(p: PlayerState) {
+    const tid = this.torchAtDeath.get(p.id);
+    this.torchAtDeath.delete(p.id);
+    const t = tid ? this.torches.find((x) => x.id === tid) : undefined;
+    if (!t || t.holder) return;
+    t.holder = p.id; p.carrying = 'torch:' + t.id;
+    this.events.push({ t: 'pickup', p: p.id, e: t.id });
   }
 
   /* ----------------------------- snapshot ---------------------------- */

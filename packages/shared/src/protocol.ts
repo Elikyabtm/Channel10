@@ -12,6 +12,8 @@ export const MSG = {
   episode: 'episode',
   /** solo uniquement : met la simulation serveur en pause */
   pause: 'pause',
+  /** revenir au dernier checkpoint (joueur bloqué) ; validé par la simulation */
+  checkpoint: 'cp',
   // serveur -> client
   lobby: 'lobby',
   snapshot: 's',

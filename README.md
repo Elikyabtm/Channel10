@@ -29,6 +29,8 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 - Pas d'état « à terre » : une mort renvoie directement au checkpoint.
 - La pause fige la simulation serveur, et la partie est aussi figée pendant une déconnexion.
 
+**Checkpoints.** Drapeaux et braseros allumés servent de points de reprise (jamais en arrière). Mourir avec la torche la rend au joueur à sa réapparition. Une torche tombée revient au dernier brasero allumé. Le menu pause propose « Revenir au dernier checkpoint » (message `cp`, validé par la simulation : vivant, hors poursuite, une fois toutes les 3 s).
+
 **Invités.** Aucun compte requis : un identifiant de profil anonyme est stocké en `localStorage`. Supabase n'est pas utilisé (prévu plus tard, optionnel).
 
 ## Commandes locales

@@ -72,6 +72,7 @@ export class GameRoom extends Room {
     this.onMessage(MSG.episode, (c, n) => this.guard(c) && this.onEpisode(c, n));
     this.onMessage(MSG.input, (c, m) => this.guard(c) && this.onInput(c, m));
     this.onMessage(MSG.pause, (c, v) => { if (this.guard(c) && this.solo) this.soloPaused = v === true; });
+    this.onMessage(MSG.checkpoint, (c) => { if (this.guard(c) && this.phase === 'playing') this.world?.returnToCheckpoint(c.sessionId); });
     this.onMessage(MSG.ping, (c, t) => { if (this.guard(c) && typeof t === 'number') c.send(MSG.pong, t); });
     this.onMessage('lobbyReturn', (c) => this.guard(c) && this.onLobbyReturn(c));
     // tout autre message (ex. « je suis arrivé au portail ») est ignoré : la progression est calculée ici

@@ -20,6 +20,13 @@ Priorité de développement : l'épisode 1 d'abord (finition, équilibrage 2-4 j
 ## Épisode 1
 Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
 
+**Torche, braseros et checkpoints (épisode 1).**
+- Un brasero allumé réchauffe et sert de point de reprise (seulement s'il est plus avancé que le checkpoint actuel). Au Village, les trois braseros ouvrent aussi la porte.
+- Un joueur qui meurt avec la torche la retrouve en réapparaissant, sauf si un coéquipier l'a ramassée entre-temps.
+- Une torche tombée dans l'eau ou le vide revient au dernier brasero allumé avec elle, sinon à sa place de départ.
+- Menu pause : « Revenir au dernier checkpoint » pour un joueur bloqué. Validé par le serveur : joueur vivant, hors poursuite, au plus une fois toutes les 3 s. La torche suit le joueur, une caisse portée est posée.
+- Ennemis : l'épisode 1 garde des ennemis simples (un saut suffit, sauf les guerriers de glace : deux). Des ennemis plus résistants sont prévus pour les épisodes suivants.
+
 ## Mode solo
 Le jeu se joue aussi seul, sans bot ni coéquipier contrôlé par l'ordinateur.
 - **Mêmes niveaux :** chaque obstacle qui exige plusieurs joueurs a une variante solo, décrite dans les données du niveau. Par exemple, l'échelle de corde est déjà déroulée au lieu de demander une courte échelle, et une seule plaque suffit au lieu de deux.

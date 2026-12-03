@@ -172,6 +172,8 @@ export function GameView(props: Props) {
             {showOpts ? <OptionsPanel onClose={() => setShowOpts(false)} /> : (
               <VMenu items={[
                 { label: 'Reprendre', onSelect: () => setPaused(false) },
+                ...(hud?.st.phase === 'playing' && hud.me?.status === 'alive' && hud.st.chase == null
+                  ? [{ label: 'Revenir au dernier checkpoint', onSelect: () => { ctrl.returnToCheckpoint(); setPaused(false); } }] : []),
                 { label: 'Options', onSelect: () => setShowOpts(true) },
                 ...(!isOnline ? [{ label: 'Recommencer', onSelect: () => { setPaused(false); setRestartKey((k) => k + 1); } }] : []),
                 { label: isOnline ? 'Quitter la partie (accueil)' : 'Retour à l\'accueil', onSelect: props.onExit },

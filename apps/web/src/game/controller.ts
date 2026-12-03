@@ -116,6 +116,12 @@ export class GameController {
     if (p) this.keyboard.clear();
   }
 
+  /** Revenir au dernier checkpoint : hors ligne directement, en ligne la demande est validée par le serveur. */
+  returnToCheckpoint() {
+    if (this.mode === 'offline') { this.world?.returnToCheckpoint('me'); return; }
+    this.net?.send(MSG.checkpoint);
+  }
+
   /* ------------------------------ boucle ----------------------------- */
   update(dtMs: number): RState | null {
     this.acc += Math.min(dtMs, 250) / 1000;
