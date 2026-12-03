@@ -114,11 +114,12 @@ export function EpisodesScreen({ back }: { back: () => void }) {
           return (
             <button key={e.number} className={`channel ${e.available ? 'unlocked' : 'locked'}`}
               aria-label={`Épisode ${e.number} ${e.title}${e.available ? '' : ' (à venir)'}`}
-              onClick={() => setInfo(e.available ? `${e.title} — ${e.theme}. Créez un salon pour le jouer.` : `Épisode ${e.number} : à venir. Pas encore disponible.`)}>
+              onClick={() => setInfo(e.available ? `${e.title} — ${e.theme}. Créez un salon pour le jouer.` : `Épisode ${e.number} · ${e.title} — ${e.theme}. À venir : pas encore jouable.`)}>
               <div className="thumb" style={{ backgroundImage: e.number === 1 ? 'url(/assets/ep01/backgrounds/06-wall.jpg)' : undefined }} />
               <span className="num">{String(e.number).padStart(2, '0')}</span>
               {rec && <span className="stars">{'★'.repeat(rec.stars)}</span>}
-              <span className="name">{e.available ? e.title : 'À venir'}</span>
+              {!e.available && <span className="soon">À venir</span>}
+              <span className="name">{e.title}</span>
             </button>
           );
         })}

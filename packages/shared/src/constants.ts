@@ -88,6 +88,6 @@ export const EPISODES: EpisodeInfo[] = [
   { number: 6, title: "Don't Look Back", theme: 'Bruit, barricades, sauvetage', available: false },
   { number: 7, title: 'The Last Card', theme: 'Indices, logique, chrono', available: false },
   { number: 8, title: 'Nevermore', theme: 'Enquête, passages secrets', available: false },
-  { number: 9, title: 'The Loop', theme: 'Passé et futur', available: false },
-  { number: 10, title: 'The Final Broadcast', theme: 'Glitches, gravité, Director', available: false },
+  { number: 9, title: 'Blood Moon', theme: 'Humains et vampires, protections magiques, soleil, rituel', available: false },
+  { number: 10, title: 'The Last Hope', theme: 'Radiations, ressources, survie, fuite vers l\'espace', available: false },
 ];

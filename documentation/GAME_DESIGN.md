@@ -10,8 +10,12 @@ Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs
 6. Don't Look Back (The Walking Dead) : bruit, barricades, sauvetage.
 7. The Last Card (Alice in Borderland) : indices distribués, logique, chrono.
 8. Nevermore (Wednesday) : enquête, passages secrets.
-9. The Loop (Dark) : passé et futur interdépendants.
-10. The Final Broadcast (Black Mirror) : glitches, gravité, Director.
+9. Blood Moon (The Vampire Diaries) : capacités complémentaires des humains et des vampires, protections magiques, lumière du soleil, rituel final.
+10. The Last Hope (The 100) : survie post-apocalyptique, radiations, gestion des ressources, coopération, fuite finale vers l'espace avant Praimfaya.
+
+Progression linéaire : chaque épisode terminé rapporte un fragment de télécommande et débloque la chaîne suivante. The Director reste l'antagoniste de toute la série ; le dixième fragment, récupéré à la fin de The Last Hope, complète la télécommande et permet de quitter la télévision.
+
+Priorité de développement : l'épisode 1 d'abord (finition, équilibrage 2-4 joueurs), puis les épisodes suivants dans l'ordre.
 
 ## Épisode 1
 Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
