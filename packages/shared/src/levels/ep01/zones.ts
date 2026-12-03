@@ -115,6 +115,8 @@ function fortress(): ZoneDef {
     .block(5150, 200, 140, 400, 'stone')
     .add(
       { kind: 'lever', id: 'lvb', x: 860, y: 580 },
+      // le levier déroule aussi une échelle : le dernier joueur (le porteur) peut rejoindre le rempart
+      { kind: 'ladder', id: 'ld0', x: 606, y: 580, h: 300, active: { on: 'lvb' }, skin: 'rope' },
       { kind: 'drawbridge', id: 'db1', x: 1250, y: FLOOR, w: 420, open: { on: 'lvb' } },
       { kind: 'checkpoint', id: 'cp1', x: 1850, y: FLOOR },
       { kind: 'crate', id: 'cr1', x: 2050, y: FLOOR },
@@ -129,7 +131,7 @@ function fortress(): ZoneDef {
       { kind: 'enemy', id: 'iw1', type: 'ice-warrior', x: 4300, y: FLOOR, minX: 4080, maxX: 4950 },
       { kind: 'gate', id: 'g2', x: 5195, y: 600, w: 50, h: 280, open: { all: [{ on: 'lvn' }, { on: 'lvs' }] }, skin: 'portcullis' },
     )
-    .hint('h1', 300, 400, 'Le levier du pont-levis est sur le rempart : courte échelle (F) !')
+    .hint('h1', 300, 400, 'Le levier du pont-levis est sur le rempart : courte échelle (F) ! Il déroule aussi une échelle.')
     .hint('h2', 2000, 1000, 'Deux plaques doivent être pressées en même temps. Une caisse compte comme un joueur.')
     .hint('h3', 3300, 300, 'Ce levier garde la herse ouverte pour les autres')
     .hint('h4', 4000, 1100, 'Deux leviers (en haut et en bas) ouvrent la grande herse')
@@ -173,7 +175,7 @@ function dungeon(): ZoneDef {
       { kind: 'enemy', id: 'sk2', type: 'skeleton', x: 4000, y: 560, minX: 3600, maxX: 4350 },
       { kind: 'checkpoint', id: 'cp2', x: 4800, y: FLOOR },
       { kind: 'enemy', id: 'iw1', type: 'ice-warrior', x: 5200, y: FLOOR, minX: 4950, maxX: 5500 },
-      { kind: 'spikes', id: 'sp6', x: 5650, y: FLOOR - 34, w: 200, period: 100, activeTicks: 50 },
+      { kind: 'spikes', id: 'sp6', x: 5650, y: FLOOR - 34, w: 200, period: 120, activeTicks: 50 }, // 70 ticks sans pics pour 200 px
     )
     .hint('h1', 400, 600, 'Les pics sortent en rythme : observez puis passez')
     .hint('h2', 2200, 600, 'Une caisse sur la plaque garde la grille ouverte')

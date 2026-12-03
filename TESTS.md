@@ -8,7 +8,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation et règles coop | `npm test -w @channel10/shared` | **29 / 29** |
+| Simulation, règles coop et parcours complets | `npm test -w @channel10/shared` | **32 / 32** |
 | Serveur Colyseus, vrais clients | `npm test -w @channel10/server` | **12 / 12** |
 | Navigateurs réels, serveurs de dev | `npm run test:e2e` | **8 / 8** |
 | Navigateurs réels, builds de production (`next start` + `node dist/index.js`) | `npm run test:e2e` | **8 / 8** |
@@ -36,6 +36,17 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 - **Anti-blocage** : une caisse ou une torche tombée dans le vide réapparaît.
 - **Ennemis et poursuite** : le front de glace avance, puis réapparition près d'un coéquipier ; écrasement d'un squelette.
 - **Fin** : victoire au portail du Mur ; entraînement jouable en solo.
+
+### Parcours complet de l'épisode 1 (`packages/shared/test/playthrough.test.ts`)
+
+L'épisode entier est joué dans la simulation, de la Forêt jusqu'à la victoire au portail du Mur, **à 2, 3 et 4 joueurs**. Le test n'utilise que de vraies entrées clavier (bits de touches), tick par tick, sans téléportation ni modification de l'état.
+- Un pilote de test (`test/pilot.ts`, absent du jeu) marche, saute les obstacles, attend les pics, monte sur la tête d'un coéquipier, grimpe aux échelles et saute sur les ennemis.
+- Les joueurs 1 et 2 résolvent les énigmes : caisse, courte échelle, leviers, torche et braseros, plaques, pont-levis. Les joueurs 3 et 4 suivent l'équipe.
+- Résultat des trois parcours : aucune mort, aucune élimination, 3 étoiles. Durée simulée : 186 s à 2 joueurs, 217 s à 3, 244 s à 4.
+
+Ce test a révélé deux défauts de niveau, corrigés :
+1. **Zone 3, rempart :** après la courte échelle, le porteur restait bloqué à gauche du rempart de 300 px. Le levier du pont-levis déroule maintenant aussi une échelle.
+2. **Zone 4, derniers pics :** la fenêtre sans pics (50 ticks) était plus courte que le temps de traversée (51 ticks). La période passe de 100 à 120 ticks, soit 70 ticks sans pics.
 
 ### Serveur (`apps/server/test`), avec de vrais clients `colyseus.js`
 
@@ -73,11 +84,9 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 ## Limites connues
 
 - **Déploiement.** Client sur Vercel et serveur sur Railway (`channel10-production.up.railway.app`), mis en place par le propriétaire du projet le 3 décembre 2026, qui a confirmé que le jeu fonctionne en ligne. Ce fonctionnement n'a pas pu être vérifié depuis l'environnement de développement, dont le réseau bloque l'accès à Railway ; aucun test automatisé n'a été lancé contre la version en ligne.
-- **Pas de partie complète automatisée dans le navigateur.**
-  - La victoire est testée côté serveur, en plaçant les joueurs dans le portail de la simulation.
-  - Les énigmes sont validées par des scénarios unitaires sur la simulation partagée.
-  - L'épisode n'a pas été joué de bout en bout par des humains à 2, 3 ou 4 joueurs.
-- **Solutions à 3 et 4 joueurs non testées zone par zone.** Les obstacles sont conçus pour être franchissables à 2 joueurs, et les tests coop vérifient ces solutions à 2. Les configurations à 3 et 4 joueurs reposent sur les mêmes mécaniques mais ne sont pas testées zone par zone ; l'équilibrage reste à faire en jeu réel.
+- **Parcours complet prouvé dans la simulation, pas dans le navigateur.** Le test de parcours joue la simulation partagée, celle qu'exécute le serveur, mais sans réseau ni rendu. Dans le navigateur, les tests couvrent les déplacements synchronisés, la mort et la réapparition, la reconnexion et la latence, mais pas l'épisode entier.
+- **Difficulté non mesurée.** Le pilote joue « parfaitement ». Le parcours prouve qu'une solution existe, pas que l'épisode est agréable ou équilibré pour des humains. L'épisode n'a pas encore été joué de bout en bout par des humains.
+- **Rôles fixes à 3 et 4 joueurs.** Les joueurs 3 et 4 suivent l'équipe sans résoudre d'énigme. Le parcours prouve qu'ils ne bloquent pas la progression, pas que toutes les répartitions de rôles fonctionnent.
 - **Persistance minimale.** La progression est un fichier JSON (`DATA_DIR/progress.json`) indexé par un identifiant anonyme stocké dans le navigateur. Pas de comptes ; Supabase n'est pas intégré.
 - **Latence simulée.** Le test de latence passe par un proxy local ; aucune mesure sur un vrai réseau distant, ni avec perte de paquets.
 - **Rendu headless.** En headless, le rendu tourne vers 20 images/s, ce qui ne reflète pas la fluidité réelle. La simulation reste à pas fixe de 60 Hz quel que soit le taux d'affichage.

@@ -136,6 +136,8 @@ export function GameView(props: Props) {
             <span className="chip">{epTitle} · {hud.zone.name}</span>
             {hud.zone.cold && <span className="chip" title="Zone glaciale">❄️ Froid</span>}
             {isOnline && <span className="chip" aria-label="Nombre de joueurs">👥 {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
+            <button type="button" className="chip hud-btn" aria-label="Menu pause (Échap)" title="Pause, options et retour à l'accueil (Échap)"
+              onMouseDown={(e) => e.preventDefault()} onClick={() => setPaused(true)}>☰ Menu</button>
           </div>
           {zoneCard && (
             <div className="zone-card" key={zoneCard.key}>
@@ -164,7 +166,7 @@ export function GameView(props: Props) {
                 { label: 'Reprendre', onSelect: () => setPaused(false) },
                 { label: 'Options', onSelect: () => setShowOpts(true) },
                 ...(!isOnline ? [{ label: 'Recommencer', onSelect: () => { setPaused(false); setRestartKey((k) => k + 1); } }] : []),
-                { label: isOnline ? 'Quitter la partie' : 'Retour au menu', onSelect: props.onExit },
+                { label: isOnline ? 'Quitter la partie (accueil)' : 'Retour à l\'accueil', onSelect: props.onExit },
               ]} />
             )}
           </div>

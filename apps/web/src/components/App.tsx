@@ -40,6 +40,16 @@ export default function App() {
     return () => offs.forEach((o) => o());
   }, [net]);
 
+  // Échap : retour à l'accueil depuis les sous-menus (pas depuis le salon, pour ne pas le quitter par erreur)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setScreen((s) => (['multi', 'episodes', 'options', 'credits', 'training'].includes(s) ? 'menu' : s));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const leave = async () => { await net.leave(); setLobby(null); setScreen('menu'); };
 
   if (screen === 'game' && net.room) {

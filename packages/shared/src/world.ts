@@ -500,7 +500,7 @@ export class World {
     }
   }
 
-  private spikesActive(s: Ent<'spikes'>) {
+  spikesActive(s: Ent<'spikes'>) {
     if (!s.period) return true;
     return (this.tick + (s.offset ?? 0)) % s.period < (s.activeTicks ?? Math.floor(s.period / 2));
   }

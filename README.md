@@ -73,7 +73,7 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 | Grimper / descendre | Z/W/↑, S/↓ (échelles) ; S + Espace traverse une plateforme |
 | Interagir (levier, caisse, torche, réanimer) | E |
 | Coopération (courte échelle) | F |
-| Pause locale (ne fige pas les autres) | Échap ou P |
+| Pause locale (ne fige pas les autres), retour à l'accueil | Échap, P ou bouton « ☰ Menu » en haut à droite |
 
 ### Aperçu développeur
 
