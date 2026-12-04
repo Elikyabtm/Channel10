@@ -1,5 +1,6 @@
 import type { EpisodeDef } from '../types';
 import { EP01_ZONES } from './ep01/zones';
+import { EP02_ZONES } from './ep02/zones';
 import { trainingEpisode } from './training';
 
 /**
@@ -8,7 +9,11 @@ import { trainingEpisode } from './training';
  */
 const REGISTRY: Record<number, () => EpisodeDef> = {
   0: trainingEpisode,
-  1: () => ({ number: 1, title: 'Winter is Coming', zones: EP01_ZONES }),
+  1: () => ({ number: 1, title: 'Winter is Coming', zones: EP01_ZONES, art: 'ep01' }),
+  2: () => ({
+    number: 2, title: 'Bella Ciao', zones: EP02_ZONES, art: 'ep02', skin: 'ep02',
+    systems: ['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents'],
+  }),
 };
 
 export function getEpisode(n: number): EpisodeDef | null {
@@ -17,3 +22,4 @@ export function getEpisode(n: number): EpisodeDef | null {
 }
 export const PLAYABLE_EPISODES = Object.keys(REGISTRY).map(Number).filter((n) => n > 0);
 export { trainingEpisode };
+export { EPISODE_ROADMAP, type EpisodePlan } from './roadmap';

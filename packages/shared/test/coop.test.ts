@@ -243,6 +243,6 @@ describe('règles coopératives', () => {
   it('parcours d\'entraînement jouable en solo', () => {
     const w = makeWorld(1, 0, trainingEpisode()).w;
     expect(w.zone.id).toBe('training');
-    expect(getEpisode(2)).toBeNull();
+    expect(getEpisode(3)).toBeNull(); // épisodes 3 à 10 : pas encore jouables
   });
 });

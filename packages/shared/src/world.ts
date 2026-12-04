@@ -1,12 +1,15 @@
 import {
   CRATE_SIZE, DEAD_TICKS, DOWN_TICKS, INTERACT_RANGE, INVUL_TICKS, PHYS, PLAYER_H, PLAYER_MAX_HP, PLAYER_W,
-  REVIVE_RANGE, REVIVE_TICKS, SOLO_SWITCH, TICK_RATE, WARMTH, WIPE_RESET_TICKS, type AvatarId,
+  REVIVE_RANGE, REVIVE_TICKS, SOLO_SWITCH, TICK_RATE, WARMTH, WIPE_RESET_TICKS, playersSwitch, type AvatarId,
 } from './constants';
 import { approach, overlaps, stepBody, stepPlayerMovement, sweepX, type Collider, type SolidRef } from './physics';
 import {
   BTN, type Condition, type CrateState, type EnemyState, type EnemyType, type EntityDef, type EpisodeDef, type GameEvent,
-  type GamePhase, type IceState, type PlayerState, type PlayerTuple, type Rect, type Snapshot, type TorchState, type ZoneDef,
+  type GamePhase, type IceState, type PlayerState, type PlayerTuple, type Rect, type Snapshot, type SystemId, type TorchState, type ZoneDef,
 } from './types';
+import { createSystems } from './systems/registry';
+import { carryOpts } from './systems/rules';
+import type { EpisodeSystem } from './systems/types';
 
 /* ------------------------------------------------------------------ */
 /* Vue dynamique minimale pour construire la géométrie de collision.   */
@@ -76,11 +79,29 @@ export function buildCollider(zone: ZoneDef, v: DynView, selfId: string | null):
   return { solids, platforms, ladders };
 }
 
-export const ENEMY_STATS: Record<EnemyType, { w: number; h: number; speed: number; stompable: boolean; hp: number }> = {
+export interface EnemyStats {
+  w: number; h: number; speed: number; stompable: boolean; hp: number;
+  /** Vole : pas de gravité, ne touche pas les joueurs (drone). */
+  flying?: boolean;
+  /** Reste visible, assommé, une fois vaincu (garde). */
+  corpse?: boolean;
+  /** Mène la poursuite : suit le front, sans collision (Roi de glace, police). */
+  leadsChase?: boolean;
+  /** Multiplicateur de vitesse quand il a repéré un joueur. */
+  chaseMul?: number;
+  /** Inoffensif au contact (drone : il ne fait que signaler). */
+  harmless?: boolean;
+}
+export const ENEMY_STATS: Record<EnemyType, EnemyStats> = {
   skeleton: { w: 46, h: 84, speed: 70, stompable: true, hp: 1 },
-  'ice-wolf': { w: 86, h: 58, speed: 110, stompable: true, hp: 1 },
+  'ice-wolf': { w: 86, h: 58, speed: 110, stompable: true, hp: 1, chaseMul: 2.1 },
   'ice-warrior': { w: 52, h: 92, speed: 60, stompable: true, hp: 2 },
-  'ice-king': { w: 70, h: 110, speed: 0, stompable: false, hp: 99 },
+  'ice-king': { w: 70, h: 110, speed: 0, stompable: false, hp: 99, leadsChase: true },
+  // épisode 2
+  guard: { w: 44, h: 90, speed: 62, stompable: true, hp: 1, corpse: true, chaseMul: 2 },
+  dog: { w: 70, h: 56, speed: 80, stompable: false, hp: 99, chaseMul: 2.3 },
+  drone: { w: 96, h: 44, speed: 90, stompable: false, hp: 99, flying: true, harmless: true },
+  police: { w: 60, h: 96, speed: 0, stompable: false, hp: 99, leadsChase: true },
 };
 
 export interface WorldStats { ticks: number; deaths: number; wipes: number; stars: number }
@@ -90,7 +111,7 @@ export function newPlayer(id: string, slot: number, avatar: AvatarId, name: stri
     id, slot, avatar, name,
     x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: false, coyote: 0, jumpBuffer: 0, climbing: false, noCut: false, prevBits: 0,
     status: 'alive', hp: PLAYER_MAX_HP, invul: 0, warmth: WARMTH.max, freezeTimer: 0, statusTimer: 0,
-    reviveProgress: 0, carrying: null, groundRef: null, lastSeq: 0, anim: 'idle', actionTimer: 0, deaths: 0,
+    reviveProgress: 0, carrying: null, groundRef: null, lastSeq: 0, anim: 'idle', actionTimer: 0, deaths: 0, busy: null, hidden: false,
   };
 }
 
@@ -122,9 +143,15 @@ export class World {
   private torchAtDeath = new Map<string, string>();
   /** Dernier retour volontaire au checkpoint (tick), pour éviter les abus. */
   private lastCpReturn = new Map<string, number>();
+  /** Touches du tick précédent d'un joueur occupé (fronts montants côté système). */
+  private busyPrev = new Map<string, number>();
   stats: WorldStats = { ticks: 0, deaths: 0, wipes: 0, stars: 0 };
   /** Fragment(s) remportés : rempli à la victoire. */
   completed = false;
+  /** Systèmes de gameplay propres à l'épisode (alerte, lasers…). */
+  readonly systems: EpisodeSystem[];
+  /** Après une élimination : réinitialiser la zone entière, ou seulement revenir au checkpoint (alarme). */
+  wipeMode: 'zone' | 'checkpoint' = 'zone';
 
   /** Partie solo : variantes de niveau activées par l'interrupteur virtuel SOLO_SWITCH, pas d'état « à terre ». */
   readonly solo: boolean;
@@ -132,8 +159,16 @@ export class World {
   constructor(episode: EpisodeDef, startZone = 0, opts: { solo?: boolean } = {}) {
     this.episode = episode;
     this.solo = !!opts.solo;
+    this.systems = createSystems(this, episode.systems);
     this.loadZone(startZone);
   }
+
+  /** Système actif de l'épisode, ou undefined. */
+  system<T extends EpisodeSystem>(id: SystemId): T | undefined {
+    return this.systems.find((s) => s.id === id) as T | undefined;
+  }
+  isOn(c: Condition) { return evalCondition(c, this.switches); }
+  enemyBaseSpeed(t: EnemyType) { return ENEMY_STATS[t].speed; }
 
   /* ----------------------------- joueurs ----------------------------- */
   addPlayer(id: string, slot: number, avatar: AvatarId, name: string) {
@@ -179,7 +214,7 @@ export class World {
     this.crates = entitiesOf(z, 'crate').map((c) => ({ id: c.id, x: c.x, y: c.y - CRATE_SIZE, vx: 0, vy: 0, carriedBy: null, homeX: c.x, homeY: c.y - CRATE_SIZE }));
     this.enemies = entitiesOf(z, 'enemy').map((e) => {
       const st = ENEMY_STATS[e.type];
-      return { id: e.id, type: e.type, x: e.x - st.w / 2, y: e.y - st.h, w: st.w, h: st.h, vx: 0, vy: 0, dir: -1 as const, minX: e.minX, maxX: e.maxX, alive: true, anim: 'walk' as const, timer: 0, stompable: st.stompable, speed: st.speed, hp: st.hp, deadTimer: 0 };
+      return { id: e.id, type: e.type, x: e.x - st.w / 2, y: e.y - st.h, w: st.w, h: st.h, vx: 0, vy: 0, dir: -1 as const, minX: e.minX, maxX: e.maxX, alive: true, anim: 'walk' as const, timer: 0, stompable: st.stompable, speed: st.speed, hp: st.hp, deadTimer: 0, alerted: 0 };
     });
     this.ice = entitiesOf(z, 'fragileIce').map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.w, stress: 0, broken: 0 }));
     this.torches = entitiesOf(z, 'torch').map((t) => ({ id: t.id, x: t.x, y: t.y, holder: null }));
@@ -194,12 +229,14 @@ export class World {
     this.chaseOn = false;
     this.phase = 'playing';
     this.phaseTimer = 0;
+    this.wipeMode = 'zone';
     for (const p of this.players.values()) {
-      p.carrying = null;
+      p.carrying = null; p.busy = null; p.hidden = false;
       if (p.status === 'away') { this.placeAtSpawn(p, this.spawnPoint(p.slot)); continue; }
       p.status = 'alive'; p.hp = PLAYER_MAX_HP; p.warmth = WARMTH.max; p.invul = 0; p.statusTimer = 0; p.reviveProgress = 0; p.freezeTimer = 0;
       this.placeAtSpawn(p, this.spawnPoint(p.slot));
     }
+    for (const s of this.systems) s.reset?.();
     this.updateSwitches();
     for (const id in this.gates) this.gates[id] = this.gateTarget(id) ? 100 : 0;
   }
@@ -212,6 +249,27 @@ export class World {
       switches: this.switches,
       players: [...this.players.values()],
     };
+  }
+
+  /**
+   * Retour de toute l'équipe au dernier checkpoint (alarme de l'épisode 2) : les ennemis reprennent leur ronde,
+   * les objets portés sont lâchés ; ce qui est acquis (leviers, terminaux piratés, butin déposé) reste acquis.
+   */
+  checkpointReset() {
+    const z = this.zone;
+    for (const p of this.players.values()) this.dropCarried(p);
+    this.enemies = entitiesOf(z, 'enemy').map((e) => {
+      const st = ENEMY_STATS[e.type];
+      return { id: e.id, type: e.type, x: e.x - st.w / 2, y: e.y - st.h, w: st.w, h: st.h, vx: 0, vy: 0, dir: -1 as const, minX: e.minX, maxX: e.maxX, alive: true, anim: 'walk' as const, timer: 0, stompable: st.stompable, speed: st.speed, hp: st.hp, deadTimer: 0, alerted: 0 };
+    });
+    for (const p of this.players.values()) {
+      p.busy = null; p.hidden = false;
+      if (p.status === 'away') { this.placeAtSpawn(p, this.spawnPoint(p.slot)); continue; }
+      p.status = 'alive'; p.hp = PLAYER_MAX_HP; p.invul = INVUL_TICKS; p.statusTimer = 0; p.reviveProgress = 0;
+      this.placeAtSpawn(p, this.spawnPoint(p.slot));
+    }
+    for (const s of this.systems) s.checkpointReset?.();
+    this.phase = 'playing'; this.phaseTimer = 0; this.wipeMode = 'zone';
   }
 
   /* ------------------------------- tick ------------------------------ */
@@ -228,20 +286,27 @@ export class World {
 
     for (const p of ordered) {
       if (p.status === 'away' || p.status === 'dead') continue;
-      const bits = p.status === 'alive' ? (inputs[p.id] ?? 0) & 127 : 0;
+      const raw = p.status === 'alive' ? (inputs[p.id] ?? 0) & 127 : 0;
       const prev = p.prevBits;
       before.set(p.id, p.x);
+      // joueur occupé par un système (piratage, conduit) : ses touches vont au système, pas aux déplacements
+      const wasBusy = !!p.busy;
+      if (wasBusy) {
+        const sysPrev = this.busyPrev.get(p.id) ?? raw;
+        this.busyPrev.set(p.id, raw);
+        for (const s of this.systems) s.busyInput?.(p, raw, sysPrev);
+        // touches encore enfoncées en sortant : pas de nouvel appui (saut, E) au tick suivant
+        if (this.systems.some((s) => s.freezes?.(p))) { p.prevBits = raw; continue; }
+      } else this.busyPrev.delete(p.id);
+      const bits = wasBusy ? 0 : raw;
       const col = buildCollider(this.zone, view, p.id);
       col.push = (ref, dx) => this.pushCrate(ref, dx);
-      const carryingCrate = p.carrying?.startsWith('crate:');
-      const res = stepPlayerMovement(p, bits, col, {
-        speedFactor: carryingCrate ? PHYS.carrySpeedFactor : 1,
-        jumpFactor: carryingCrate ? PHYS.carryJumpFactor : 1,
-      });
+      const res = stepPlayerMovement(p, bits, col, carryOpts(this.zone, p.carrying));
       p.groundRef = res.groundRef;
       if (res.groundRef?.startsWith('p:')) riding.set(p.id, res.groundRef.slice(2));
       if (res.jumped) this.events.push({ t: 'jump', p: p.id });
       if (res.landed) this.events.push({ t: 'land', p: p.id });
+      if (wasBusy) { p.prevBits = raw; continue; }
       if (p.status === 'alive') this.handleActions(p, bits, prev);
     }
     // les joueurs portés par la tête d'un coéquipier suivent son déplacement
@@ -264,6 +329,9 @@ export class World {
     this.stepHazards();
     this.stepWarmth();
     this.stepChase();
+    this.updateHiding();
+    for (const s of this.systems) { if (this.phase !== 'playing') break; s.step?.(); }
+    if (this.phase !== 'playing') { this.events = this.events.slice(-64); return; }
     this.stepStatus();
     this.stepCheckpoints();
     this.updateAnims();
@@ -275,7 +343,10 @@ export class World {
     this.phaseTimer--;
     for (const p of this.players.values()) if (p.status === 'alive') { p.vx = 0; p.anim = this.phase === 'victory' ? 'cheer' : 'idle'; }
     if (this.phaseTimer > 0) return;
-    if (this.phase === 'wipe') { this.resetZoneState(); this.events.push({ t: 'respawn' }); }
+    if (this.phase === 'wipe') {
+      if (this.wipeMode === 'checkpoint') this.checkpointReset(); else this.resetZoneState();
+      this.events.push({ t: 'respawn' });
+    }
     else if (this.phase === 'transition') this.loadZone(this.zoneIndex + 1);
   }
 
@@ -288,6 +359,9 @@ export class World {
     const near = (x: number, y: number, r = INTERACT_RANGE) => Math.abs(x - pc.x) < r && Math.abs(y - pc.y) < r + 30;
 
     if (p.actionTimer > 0) p.actionTimer--;
+
+    // les systèmes de l'épisode passent en premier (dépôt de butin, terminal, conduit…)
+    if (ePressed && this.systems.some((s) => s.interact?.(p))) return;
 
     if (ePressed) {
       if (p.carrying?.startsWith('torch:')) {
@@ -363,6 +437,8 @@ export class World {
       if (ok !== undefined) { c.x = ok; c.y = y; }
       else { c.x = p.x + PLAYER_W / 2 - CRATE_SIZE / 2; c.y = p.y - CRATE_SIZE - 2; }
       this.events.push({ t: 'drop', p: p.id, e: c.id });
+    } else {
+      for (const s of this.systems) if (s.drop?.(p, kind, id)) break;
     }
   }
 
@@ -416,6 +492,9 @@ export class World {
   }
 
   private updateSwitches() {
+    // interrupteurs virtuels « au moins N joueurs » : énigmes adaptées à l'effectif
+    const n = this.activePlayers().length;
+    for (const k of [2, 3, 4] as const) { if (n >= k) this.switches.add(playersSwitch(k)); else this.switches.delete(playersSwitch(k)); }
     // les plaques sont recalculées à chaque tick ; leviers/braseros/checkpoints sont persistants
     for (const pl of entitiesOf(this.zone, 'plate')) {
       const r = { x: pl.x, y: pl.y - 10, w: pl.w ?? 90, h: 14 };
@@ -477,17 +556,31 @@ export class World {
     const platforms = col.platforms.filter((p) => !p.ref?.startsWith('p:'));
     for (const e of this.enemies) {
       if (!e.alive) { if (e.deadTimer > 0) e.deadTimer--; continue; }
-      if (e.type === 'ice-king') {
-        // le Roi de glace mène la poursuite : il suit le front, sans collision physique
+      const st = ENEMY_STATS[e.type];
+      if (st.leadsChase) {
+        // meneur de la poursuite (Roi de glace, police) : il suit le front, sans collision physique
         if (this.chaseOn) { e.x = this.chaseX - e.w + 30; e.dir = 1; e.anim = 'walk'; } else e.anim = 'idle';
         continue;
       }
       if (e.timer > 0) e.timer--;
+      if (e.alerted > 0) e.alerted--;
       let speed = e.speed;
-      const target = [...this.players.values()].find((p) => p.status === 'alive' && Math.abs(p.y + PLAYER_H - (e.y + e.h)) < 70 && Math.abs(p.x - e.x) < 260 && Math.sign(p.x - e.x) === e.dir);
-      if (e.type === 'ice-wolf' && target) speed *= 2.1;
-      e.anim = e.timer > 0 ? 'attack' : 'walk';
+      const target = [...this.players.values()].find((p) => p.status === 'alive' && !p.hidden && Math.abs(p.y + PLAYER_H - (e.y + e.h)) < 70 && Math.abs(p.x - e.x) < 260 && Math.sign(p.x - e.x) === e.dir);
+      if (e.type === 'ice-wolf' && target) speed *= st.chaseMul ?? 1;
+      if (e.alerted > 0 && st.chaseMul) {
+        // ennemi en alerte : fonce vers le joueur visible le plus proche, sans quitter sa zone de ronde
+        const prey = [...this.players.values()].filter((p) => p.status === 'alive' && !p.hidden && Math.abs(p.y + PLAYER_H - (e.y + e.h)) < 90)
+          .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];
+        if (prey && Math.abs(prey.x + PLAYER_W / 2 - (e.x + e.w / 2)) > 8) e.dir = (prey.x + PLAYER_W / 2 > e.x + e.w / 2 ? 1 : -1);
+        speed *= st.chaseMul;
+      }
+      e.anim = e.timer > 0 || e.alerted > 0 ? 'attack' : 'walk';
       e.vx = e.dir * speed;
+      if (st.flying) {
+        e.x += e.vx / TICK_RATE;
+        if ((e.dir > 0 && e.x + e.w / 2 >= e.maxX) || (e.dir < 0 && e.x + e.w / 2 <= e.minX)) e.dir = (e.dir * -1) as 1 | -1;
+        continue;
+      }
       const body = { x: e.x, y: e.y, w: e.w, h: e.h, vx: e.vx, vy: e.vy, onGround: false };
       const { hitWall } = stepBody(body, solids, platforms, 0);
       e.x = body.x; e.y = body.y; e.vy = body.vy;
@@ -496,11 +589,13 @@ export class World {
       const groundAhead = [...solids, ...platforms].some((r) => aheadX >= r.x && aheadX <= r.x + r.w && e.y + e.h + 8 >= r.y && e.y + e.h - 4 <= r.y);
       if (hitWall || (body.onGround && !groundAhead) || (e.dir > 0 && e.x + e.w / 2 >= e.maxX) || (e.dir < 0 && e.x + e.w / 2 <= e.minX)) {
         e.dir = (e.dir * -1) as 1 | -1;
+        if (e.alerted > 0) { e.x = Math.max(e.minX - e.w / 2, Math.min(e.maxX - e.w / 2, e.x)); }
       }
       if (e.y > this.zone.height + 200) { e.alive = false; continue; }
+      if (st.harmless) continue;
 
       for (const p of this.players.values()) {
-        if (p.status !== 'alive') continue;
+        if (p.status !== 'alive' || p.hidden) continue;
         const pr = { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H };
         const er = { x: e.x + 6, y: e.y + 6, w: e.w - 12, h: e.h - 6 };
         if (!overlaps(pr, er)) continue;
@@ -509,7 +604,7 @@ export class World {
           p.vy = -PHYS.stompBounce; p.noCut = true; p.onGround = false;
           e.hp--;
           this.events.push({ t: 'stomp', p: p.id, e: e.id, x: e.x + e.w / 2, y: e.y });
-          if (e.hp <= 0) { e.alive = false; e.anim = 'die'; e.deadTimer = TICK_RATE; }
+          if (e.hp <= 0) { e.alive = false; e.anim = 'die'; e.deadTimer = st.corpse ? 1e9 : TICK_RATE; }
           else e.timer = 20;
         } else if (p.invul === 0) {
           e.timer = 30;
@@ -628,13 +723,27 @@ export class World {
     return true;
   }
 
+  /** Cachettes : accroupi (bas maintenu), immobile, au sol dans une cachette = invisible. Conduit = invisible. */
+  private updateHiding() {
+    const spots = entitiesOf(this.zone, 'hide');
+    for (const p of this.players.values()) {
+      if (p.busy?.startsWith('vent:')) { p.hidden = true; continue; }
+      if (!spots.length || p.status !== 'alive' || p.busy) { p.hidden = false; continue; }
+      const c = p.x + PLAYER_W / 2, f = p.y + PLAYER_H;
+      p.hidden = !p.carrying && p.onGround && (p.prevBits & BTN.down) !== 0 && Math.abs(p.vx) < 30
+        && spots.some((h) => c > h.x && c < h.x + h.w && Math.abs(f - h.y) < 12);
+    }
+  }
+
   private updateAnims() {
     for (const p of this.players.values()) {
       if (p.status === 'down' || p.status === 'dead') { p.anim = 'down'; continue; }
       if (p.invul > INVUL_TICKS - 14) { p.anim = 'hurt'; continue; }
+      if (p.busy?.startsWith('hack:')) { p.anim = 'hack'; continue; }
+      if (p.hidden && !p.busy) { p.anim = 'crouch'; continue; }
       if (p.climbing) { p.anim = 'climb'; continue; }
       if (p.actionTimer > 0) { p.anim = 'lever'; continue; }
-      if (p.carrying?.startsWith('crate:')) { p.anim = 'carry'; continue; }
+      if (p.carrying?.startsWith('crate:') || p.carrying?.startsWith('loot:')) { p.anim = 'carry'; continue; }
       if (!p.onGround) { p.anim = p.vy < 0 ? 'jump' : 'fall'; continue; }
       const s = Math.abs(p.vx);
       p.anim = s > 200 ? 'run' : s > 15 ? 'walk' : 'idle';
@@ -671,6 +780,7 @@ export class World {
     p.invul = INVUL_TICKS;
     if (dir !== 0 || hazard) { p.vx = dir * PHYS.knockbackX; p.vy = -PHYS.knockbackY; p.onGround = false; p.climbing = false; }
     this.events.push({ t: 'hurt', p: p.id, x: p.x, y: p.y });
+    if (p.busy?.startsWith('hack:')) p.busy = null; // un coup interrompt le piratage
     if (p.hp <= 0) {
       // en solo personne ne peut relever le joueur : retour direct au checkpoint
       if (this.solo) { this.kill(p); return; }
@@ -682,6 +792,7 @@ export class World {
 
   kill(p: PlayerState) {
     if (p.status === 'dead' || p.status === 'away') return;
+    p.busy = null; p.hidden = false;
     if (p.carrying?.startsWith('torch:')) this.torchAtDeath.set(p.id, p.carrying.slice(6));
     this.dropCarried(p);
     p.status = 'dead'; p.statusTimer = DEAD_TICKS; p.hp = 0; p.vx = 0; p.vy = 0; p.deaths++; p.reviveProgress = 0;
@@ -722,7 +833,8 @@ export class World {
       ps: [...this.players.values()].map((p): PlayerTuple => [
         p.id, r(p.x), r(p.y), r(p.vx), r(p.vy),
         (p.facing > 0 ? 1 : 0) | (p.onGround ? 2 : 0) | (p.climbing ? 4 : 0) | (p.status === 'alive' ? 8 : 0) | (p.status === 'down' ? 16 : 0)
-          | (p.status === 'dead' ? 32 : 0) | (p.status === 'away' ? 64 : 0) | (p.invul > 0 ? 128 : 0) | (p.noCut ? 256 : 0),
+          | (p.status === 'dead' ? 32 : 0) | (p.status === 'away' ? 64 : 0) | (p.invul > 0 ? 128 : 0) | (p.noCut ? 256 : 0)
+          | (p.busy ? 512 : 0) | (p.hidden ? 1024 : 0),
         p.anim, p.hp, Math.round(p.warmth), p.lastSeq, p.statusTimer, p.reviveProgress, p.carrying ?? '', p.coyote, p.jumpBuffer, p.prevBits,
       ]),
       cr: this.crates.map((c) => [c.id, r(c.x), r(c.y), c.carriedBy ?? '']),
@@ -737,6 +849,7 @@ export class World {
       phase: this.phase,
       phaseTimer: this.phaseTimer,
       stats: this.phase === 'victory' ? { ...this.stats } : undefined,
+      sys: this.systems.length ? Object.fromEntries(this.systems.filter((s) => s.snapshot).map((s) => [s.id, s.snapshot!()])) : undefined,
     };
   }
 }
@@ -747,6 +860,7 @@ export function decodePlayer(t: PlayerTuple) {
   const status = flags & 8 ? 'alive' : flags & 16 ? 'down' : flags & 32 ? 'dead' : flags & 64 ? 'away' : 'alive';
   return {
     id, x, y, vx, vy, facing: (flags & 1 ? 1 : -1) as 1 | -1, onGround: !!(flags & 2), climbing: !!(flags & 4), status: status as PlayerState['status'], invul: !!(flags & 128), noCut: !!(flags & 256), anim: anim as PlayerState['anim'],
+    busy: !!(flags & 512), hidden: !!(flags & 1024),
     hp, warmth, lastSeq, statusTimer, reviveProgress, carrying: carrying || null, coyote: coyote ?? 0, jumpBuffer: jumpBuffer ?? 0, prevBits: prevBits ?? 0,
   };
 }

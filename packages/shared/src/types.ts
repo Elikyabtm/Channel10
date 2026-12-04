@@ -21,7 +21,9 @@ export const BTN_MASK = 127;
 /* Définition de niveau (data-driven)                                  */
 /* ------------------------------------------------------------------ */
 export type TerrainSkin =
-  | 'ground' | 'rock' | 'wood' | 'ice' | 'wall' | 'stone' | 'bridge' | 'log' | 'invisible';
+  | 'ground' | 'rock' | 'wood' | 'ice' | 'wall' | 'stone' | 'bridge' | 'log' | 'invisible'
+  // épisode 2 (Bella Ciao)
+  | 'concrete' | 'marble' | 'metal' | 'catwalk' | 'desk' | 'pallet' | 'goldpile' | 'dirt';
 
 export interface SolidDef extends Rect { skin: TerrainSkin }
 export interface PlatformDef extends Rect { skin: TerrainSkin } // traversable par le bas
@@ -49,9 +51,28 @@ export type EntityDef =
   | { kind: 'brazier'; id: string; x: number; y: number; lit?: boolean }
   | { kind: 'checkpoint'; id: string; x: number; y: number }
   | { kind: 'enemy'; id: string; type: EnemyType; x: number; y: number; minX: number; maxX: number }
-  | { kind: 'hint'; id: string; x: number; y: number; w: number; h: number; text: string; /** texte affiché en solo */ solo?: string };
+  | { kind: 'hint'; id: string; x: number; y: number; w: number; h: number; text: string; /** texte affiché en solo */ solo?: string }
+  /* ---- Épisode 2 : entités gérées par les systèmes de l'épisode (packages/shared/src/systems) ---- */
+  /** Caméra de surveillance fixée en (x, y) ; balaie un cône vers `dir`. `off` : condition qui la neutralise. */
+  | { kind: 'camera'; id: string; x: number; y: number; dir: 1 | -1; /** angle central (degrés, 0 = horizontal, + = vers le bas) */ angle: number; sweep: number; period: number; range: number; off?: Condition }
+  /** Rayon laser (rectangle). Actif si `on` est vrai (par défaut toujours) et pas `off` ; `period` : clignote. */
+  | { kind: 'laser'; id: string; x: number; y: number; w: number; h: number; on?: Condition; off?: Condition; period?: number; activeTicks?: number; offset?: number }
+  /** Terminal à pirater : séquence de `length` flèches. `hold` : reste ouvert N ticks puis se referme (0 = définitif). */
+  | { kind: 'terminal'; id: string; x: number; y: number; length: number; hold?: number }
+  /** Panneau de sécurité : tous les panneaux d'un même `group` doivent être actifs en même temps. */
+  | { kind: 'panel'; id: string; x: number; y: number; group: string; /** durée d'activation (ticks) */ window: number; /** ignoré s'il y a moins de joueurs */ minPlayers?: number }
+  /** Butin à transporter jusqu'à un dépôt. */
+  | { kind: 'loot'; id: string; x: number; y: number; type: LootType }
+  /** Dépôt de butin : `need[n-1]` objets requis avec n joueurs. */
+  | { kind: 'deposit'; id: string; x: number; y: number; w: number; need: [number, number, number, number] }
+  /** Conduit d'aération relié au conduit `to`. */
+  | { kind: 'vent'; id: string; x: number; y: number; to: string }
+  /** Cachette (derrière un bureau, une palette) : accroupi immobile = invisible. */
+  | { kind: 'hide'; id: string; x: number; y: number; w: number };
 
-export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king';
+export type LootType = 'bag' | 'gold' | 'cash';
+
+export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king' | 'guard' | 'dog' | 'drone' | 'police';
 
 export interface ZoneDef {
   id: string;
@@ -78,12 +99,29 @@ export interface ZoneDef {
   /** Mode de réapparition après mort. */
   respawnMode?: 'checkpoint' | 'teammate';
   objective: string;
+  /** Ambiance : neige (défaut, épisode 1), poussière, aucune. */
+  ambience?: 'snow' | 'dust' | 'none';
+  /** Alarme déclenchée d'office (poursuite finale de l'épisode 2). */
+  alarm?: boolean;
+  /** Multiplicateur de la baisse naturelle de l'alerte (0 : elle ne redescend jamais). */
+  alertDecay?: number;
+  /** Habillage de la poursuite : front de glace (défaut) ou police. */
+  chaseSkin?: 'ice' | 'police';
 }
+
+/** Identifiants des systèmes de jeu propres à un épisode (voir systems/registry.ts). */
+export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents';
 
 export interface EpisodeDef {
   number: number;
   title: string;
   zones: ZoneDef[];
+  /** Systèmes de gameplay propres à l'épisode, ajoutés au moteur commun. */
+  systems?: SystemId[];
+  /** Jeu de graphismes (préfixe des clés d'images) : 'ep01', 'ep02'… */
+  art?: string;
+  /** Tenue des héros : clé de skin du manifeste ('ep02'…). Absente : tenue de base. */
+  skin?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -124,21 +162,29 @@ export interface PlayerState extends MoveState {
   anim: PlayerAnim;
   actionTimer: number; // animation levier / encouragement
   deaths: number;
+  /** Occupé par un système (piratage, conduit…) : ne se déplace pas, n'interagit pas. Ex. 'hack:t1'. */
+  busy: string | null;
+  /** Invisible pour la détection (cachette, conduit). */
+  hidden: boolean;
 }
 
-export type PlayerAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'carry' | 'lever' | 'down' | 'cheer' | 'hurt';
+export type PlayerAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'carry' | 'lever' | 'down' | 'cheer' | 'hurt' | 'hack' | 'crouch';
 
 export interface CrateState { id: string; x: number; y: number; vx: number; vy: number; carriedBy: string | null; homeX: number; homeY: number }
 export interface EnemyState {
   id: string; type: EnemyType; x: number; y: number; w: number; h: number; vx: number; vy: number;
   dir: 1 | -1; minX: number; maxX: number; alive: boolean; anim: 'walk' | 'attack' | 'die' | 'idle'; timer: number; stompable: boolean; speed: number;
+  /** Ticks restants de poursuite (ennemi qui a repéré un joueur). */
+  alerted: number;
 }
 export interface IceState { id: string; x: number; y: number; w: number; stress: number; broken: number /* ticks restants avant reformation, 0 = intact */ }
 export interface TorchState { id: string; x: number; y: number; holder: string | null }
 
 export interface GameEvent {
   t: 'jump' | 'land' | 'hurt' | 'down' | 'dead' | 'revive' | 'respawn' | 'lever' | 'plate' | 'gate' | 'checkpoint'
-    | 'stomp' | 'crack' | 'break' | 'pickup' | 'drop' | 'lit' | 'boost' | 'zone' | 'wipe' | 'victory' | 'chase' | 'freeze';
+    | 'stomp' | 'crack' | 'break' | 'pickup' | 'drop' | 'lit' | 'boost' | 'zone' | 'wipe' | 'victory' | 'chase' | 'freeze'
+    // épisode 2
+    | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark';
   p?: string; // joueur
   e?: string; // entité
   x?: number; y?: number;
@@ -172,6 +218,8 @@ export interface Snapshot {
   phase: GamePhase;
   phaseTimer: number;
   stats?: { ticks: number; deaths: number; wipes: number; stars: number };
+  /** État des systèmes propres à l'épisode (clé = SystemId). */
+  sys?: Record<string, unknown>;
 }
 
 export type GamePhase = 'playing' | 'transition' | 'wipe' | 'victory';

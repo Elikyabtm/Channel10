@@ -10,6 +10,7 @@
 Usage : python3 -I tools/prepare_assets.py <repo_root>
 """
 import json, os, sys, shutil
+from collections import deque
 from PIL import Image, ImageDraw
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -129,10 +130,144 @@ ENEMY_GROUPS = {
     'skeleton':    [[('idle', 4), ('walk', 8), ('idle2', 4)], [('attack', 5), ('hit', 4), ('die', 5)]],
 }
 
+# ---------------------------------------------------------------------------
+# Épisode 2 (Bella Ciao) et suivants : poses individuelles, skins des héros
+# ---------------------------------------------------------------------------
+
+def components(im, thr=40):
+    """Composantes connexes (8-voisinage) du masque alpha, avec leurs pixels."""
+    a = im.getchannel('A'); w, h = a.size; px = a.load()
+    seen = bytearray(w * h); out = []
+    for y0 in range(h):
+        for x0 in range(w):
+            if seen[y0 * w + x0] or px[x0, y0] <= thr: continue
+            q = deque([(x0, y0)]); seen[y0 * w + x0] = 1; pts = []; bb = [x0, y0, x0, y0]
+            while q:
+                x, y = q.popleft(); pts.append((x, y))
+                if x < bb[0]: bb[0] = x
+                if y < bb[1]: bb[1] = y
+                if x > bb[2]: bb[2] = x
+                if y > bb[3]: bb[3] = y
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and px[nx, ny] > thr:
+                            seen[ny * w + nx] = 1; q.append((nx, ny))
+            out.append({'area': len(pts), 'bb': [bb[0], bb[1], bb[2] + 1, bb[3] + 1], 'pts': pts})
+    return out
+
+def strip_fragments(im, report, name):
+    """Efface les morceaux d'images voisines collés aux bords (restes de découpe d'une planche).
+    Garde le sujet principal et ses détails (étoiles, lueur, aboiement) s'ils ne touchent pas le bord.
+    Les pixels semi-transparents autour d'un fragment (halo) partent avec lui."""
+    comps = components(im)
+    if not comps: return im
+    main_c = max(comps, key=lambda c: c['area'])
+    W, H = im.size; m = 3
+    im = im.copy(); px = im.load()
+    for c in comps:
+        if c is main_c: continue
+        x0, y0, x1, y1 = c['bb']
+        touches = x0 <= m or y0 <= m or x1 >= W - m or y1 >= H - m
+        tiny = c['area'] < 0.004 * main_c['area']
+        if not (touches or tiny): continue
+        for x, y in c['pts']:
+            for dx in (-2, -1, 0, 1, 2):
+                for dy in (-2, -1, 0, 1, 2):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < W and 0 <= ny < H and px[nx, ny][3] <= 40: px[nx, ny] = (0, 0, 0, 0)
+            px[x, y] = (0, 0, 0, 0)
+        if not tiny: report.append(f'{name} : fragment retiré {c["bb"]} ({c["area"]} px)')
+    return im
+
+def trim(im):
+    bb = im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()
+    return im.crop(bb) if bb else im
+
+def save_static(src, dst, key, manifest, report):
+    im = trim(strip_fragments(clean(Image.open(src)), report, key))
+    im.save(dst, optimize=True)
+    manifest['images'][key] = {'path': os.path.relpath(dst, OUT), 'w': im.width, 'h': im.height}
+    return im
+
+# Ennemis à poses fixes : (fichier source, animation moteur). Une seule pose par animation :
+# la marche est animée par le moteur (balancement), pas par des cadres.
+POSES = {
+    'guard': [('guard-idle', 'idle'), ('guard-walk', 'walk'), ('guard-attack', 'attack'), ('guard-hit', 'hit'), ('guard-knocked-out', 'die')],
+    'dog':   [('dog-idle', 'idle'), ('dog-run', 'walk'), ('dog-bark', 'attack'), ('dog-knocked-out', 'die')],
+    'drone': [('drone-idle', 'idle'), ('drone-idle', 'walk'), ('drone-alert', 'attack'), ('drone-alert', 'die')],
+}
+# hauteur à l'écran (px) de la pose de repos : cohérente avec les héros (~85 px)
+POSE_HEIGHT = {'guard': 96, 'dog': 62, 'drone': 46}
+
+def prepare_pose_enemy(name, level_dir, manifest, report, contact):
+    src = f'{SRC}/levels/{level_dir}/enemies'
+    poses = [(trim(strip_fragments(clean(Image.open(f'{src}/{f}.png')), report, f)), anim) for f, anim in POSES[name]]
+    base = poses[0][0]
+    s = POSE_HEIGHT[name] / base.height
+    scaled = [(im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS), anim) for im, anim in poses]
+    cw = max(im.width for im, _ in scaled) + 8; ch = max(im.height for im, _ in scaled) + FOOT_PAD + 4
+    dest = f'{OUT}/enemies/{name}'; os.makedirs(dest, exist_ok=True)
+    entry = {'frameWidth': cw, 'frameHeight': ch, 'footY': ch - FOOT_PAD, 'validated': True, 'detected': len(scaled), 'expected': len(scaled), 'anims': {}}
+    norm = normalize([im for im, _ in scaled], cw, ch)
+    for (im, anim), n in zip(scaled, norm):
+        fn = f'{anim}-00.png'; n.save(os.path.join(dest, fn)); entry['anims'][anim] = [fn]
+    manifest['enemies'][name] = entry
+    contact.append((name, norm, [(a, 1) for _, a in scaled]))
+
+# Skins de héros par épisode : <c>/epNN/<anim>/NN.png (256×256, pieds y=220).
+SKIN_SCALE = 0.54          # ramène les héros ep02 à la taille des héros de l'épisode 1 (~85 px)
+SKIN_SRC_FOOT = 220
+
+def prepare_skin(c, ep, manifest, contact):
+    src = f'{SRC}/characters/{c}/{ep}'
+    if not os.path.isdir(src): return
+    dest = f'{OUT}/characters/{c}/{ep}'; os.makedirs(dest, exist_ok=True)
+    cw = ch = round(256 * SKIN_SCALE)
+    entry = {'frameWidth': cw, 'frameHeight': ch, 'footY': round(SKIN_SRC_FOOT * SKIN_SCALE), 'validated': True, 'anims': {}}
+    allf = []; groups = []
+    for anim in sorted(os.listdir(src)):
+        d = os.path.join(src, anim)
+        if not os.path.isdir(d): continue
+        files = sorted(f for f in os.listdir(d) if f.endswith('.png'))
+        keys = []
+        for i, f in enumerate(files):
+            im = clean(Image.open(os.path.join(d, f)))
+            if im.size != (256, 256): raise SystemExit(f'{c}/{ep}/{anim}/{f} : taille {im.size}, 256×256 attendu')
+            im = im.resize((cw, ch), Image.LANCZOS)
+            fn = f'{anim}-{i:02d}.png'; im.save(os.path.join(dest, fn), optimize=True); keys.append(fn); allf.append(im)
+        entry['anims'][anim] = keys; groups.append((anim, len(keys)))
+    entry['detected'] = entry['expected'] = len(allf)
+    p = clean(Image.open(f'{src}/portrait.png')); p = trim(p); p.thumbnail((360, 480)); p.save(f'{dest}/portrait.png')
+    manifest.setdefault('skins', {}).setdefault(ep, {})[c] = entry
+    contact.append((f'{c}-{ep}', allf, groups))
+
+def prepare_level(level_dir, ep, manifest, report):
+    for sub in ['backgrounds', 'terrain', 'props']:
+        d = f'{SRC}/levels/{level_dir}/{sub}'
+        if not os.path.isdir(d): continue
+        os.makedirs(f'{OUT}/{ep}/{sub}', exist_ok=True)
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith('.png'): continue
+            key = f'{ep}:{sub}:{fn[:-4]}'
+            if sub == 'backgrounds':
+                im = Image.open(os.path.join(d, fn)).convert('RGB')
+                im.save(f'{OUT}/{ep}/{sub}/{fn[:-4]}.jpg', quality=86)
+                manifest['images'][key] = {'path': f'{ep}/{sub}/{fn[:-4]}.jpg', 'w': im.width, 'h': im.height}
+            else:
+                save_static(os.path.join(d, fn), f'{OUT}/{ep}/{sub}/{fn}', key, manifest, report)
+
+def prepare_episodes(manifest, contact):
+    report = []
+    prepare_level('02-heist', 'ep02', manifest, report)
+    for name in POSES: prepare_pose_enemy(name, '02-heist', manifest, report, contact)
+    for c in ['aya', 'nail', 'lea', 'tom']: prepare_skin(c, 'ep02', manifest, contact)
+    for r in report: print(r)
+
 def main():
     if os.path.exists(OUT): shutil.rmtree(OUT)
     os.makedirs(OUT)
-    manifest = {'characters': {}, 'enemies': {}, 'images': {}}
+    manifest = {'characters': {}, 'enemies': {}, 'images': {}, 'skins': {}}
     contact = []
 
     for c in ['aya', 'nail', 'lea', 'tom']:
@@ -173,6 +308,8 @@ def main():
                 if bb: im = im.crop(bb)
                 im.save(f'{OUT}/{key}', optimize=True)
             manifest['images'][key[:-4].replace('/', ':')] = {'path': key, 'w': im.width, 'h': im.height}
+
+    prepare_episodes(manifest, contact)
 
     with open(f'{OUT}/manifest.json', 'w') as f:
         json.dump(manifest, f, indent=1)

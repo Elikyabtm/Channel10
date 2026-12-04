@@ -6,3 +6,7 @@ export * from './protocol';
 export * from './levels/index';
 export { EP01_ZONES } from './levels/ep01/zones';
 export { FLOOR, ZONE_H } from './levels/builder';
+export * from './systems/rules';
+export type { EpisodeSystem } from './systems/types';
+export { SYSTEMS } from './systems/registry';
+export { AlertSystem, DetectionSystem, HackingSystem, LaserSystem, LootSystem, PanelSystem, VentSystem } from './systems/heist';

@@ -81,7 +81,7 @@ export interface EpisodeInfo {
 
 export const EPISODES: EpisodeInfo[] = [
   { number: 1, title: 'Winter is Coming', theme: 'Froid, torches, ponts, glace, poursuite', available: true },
-  { number: 2, title: 'Bella Ciao', theme: 'Butin, lasers, coopération', available: false },
+  { number: 2, title: 'Bella Ciao', theme: 'Discrétion, alerte, lasers, piratage, butin, poursuite', available: true },
   { number: 3, title: 'The Escape', theme: 'Gardiens, cachettes, diversion', available: false },
   { number: 4, title: 'The Other Side', theme: 'Dimensions parallèles', available: false },
   { number: 5, title: 'Player 456', theme: 'Mémoire, timing, plateformes', available: false },
@@ -94,3 +94,10 @@ export const EPISODES: EpisodeInfo[] = [
 
 /** Interrupteur virtuel présent en partie solo : les niveaux s'en servent pour leurs variantes solo. */
 export const SOLO_SWITCH = '$solo';
+/** Interrupteurs virtuels « au moins N joueurs actifs » ($p2, $p3, $p4) : énigmes adaptées au nombre de joueurs. */
+export const playersSwitch = (n: 2 | 3 | 4) => `$p${n}`;
+
+/** Épisode N jouable seulement si l'épisode N-1 est terminé (fragment obtenu). L'épisode 1 est toujours ouvert. */
+export function episodeUnlocked(n: number, fragments: number[]): boolean {
+  return n <= 1 || fragments.includes(n - 1);
+}

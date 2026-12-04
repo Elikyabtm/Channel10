@@ -449,6 +449,75 @@
      "die-04.png"
     ]
    }
+  },
+  "guard": {
+   "frameWidth": 108,
+   "frameHeight": 102,
+   "footY": 100,
+   "validated": true,
+   "detected": 5,
+   "expected": 5,
+   "anims": {
+    "idle": [
+     "idle-00.png"
+    ],
+    "walk": [
+     "walk-00.png"
+    ],
+    "attack": [
+     "attack-00.png"
+    ],
+    "hit": [
+     "hit-00.png"
+    ],
+    "die": [
+     "die-00.png"
+    ]
+   }
+  },
+  "dog": {
+   "frameWidth": 89,
+   "frameHeight": 68,
+   "footY": 66,
+   "validated": true,
+   "detected": 4,
+   "expected": 4,
+   "anims": {
+    "idle": [
+     "idle-00.png"
+    ],
+    "walk": [
+     "walk-00.png"
+    ],
+    "attack": [
+     "attack-00.png"
+    ],
+    "die": [
+     "die-00.png"
+    ]
+   }
+  },
+  "drone": {
+   "frameWidth": 120,
+   "frameHeight": 60,
+   "footY": 58,
+   "validated": true,
+   "detected": 4,
+   "expected": 4,
+   "anims": {
+    "idle": [
+     "idle-00.png"
+    ],
+    "walk": [
+     "walk-00.png"
+    ],
+    "attack": [
+     "attack-00.png"
+    ],
+    "die": [
+     "die-00.png"
+    ]
+   }
   }
  },
  "images": {
@@ -766,6 +835,312 @@
    "path": "ep01/props/torch-smoke.png",
    "w": 111,
    "h": 208
+  },
+  "ep02:backgrounds:02-01-entree": {
+   "path": "ep02/backgrounds/02-01-entree.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:backgrounds:02-02-hall": {
+   "path": "ep02/backgrounds/02-02-hall.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:backgrounds:02-03-lasers": {
+   "path": "ep02/backgrounds/02-03-lasers.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:backgrounds:02-04-imprimerie": {
+   "path": "ep02/backgrounds/02-04-imprimerie.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:backgrounds:02-05-coffre": {
+   "path": "ep02/backgrounds/02-05-coffre.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:backgrounds:02-06-tunnel": {
+   "path": "ep02/backgrounds/02-06-tunnel.jpg",
+   "w": 1774,
+   "h": 887
+  },
+  "ep02:terrain:bridge-long": {
+   "path": "ep02/terrain/bridge-long.png",
+   "w": 829,
+   "h": 142
+  },
+  "ep02:terrain:bridge-medium": {
+   "path": "ep02/terrain/bridge-medium.png",
+   "w": 329,
+   "h": 138
+  },
+  "ep02:terrain:bridge-small": {
+   "path": "ep02/terrain/bridge-small.png",
+   "w": 229,
+   "h": 90
+  },
+  "ep02:terrain:cash-pallet": {
+   "path": "ep02/terrain/cash-pallet.png",
+   "w": 254,
+   "h": 155
+  },
+  "ep02:terrain:desk": {
+   "path": "ep02/terrain/desk.png",
+   "w": 346,
+   "h": 173
+  },
+  "ep02:terrain:gold-pile": {
+   "path": "ep02/terrain/gold-pile.png",
+   "w": 300,
+   "h": 138
+  },
+  "ep02:terrain:ladder": {
+   "path": "ep02/terrain/ladder.png",
+   "w": 100,
+   "h": 256
+  },
+  "ep02:props:camera-alert": {
+   "path": "ep02/props/camera-alert.png",
+   "w": 200,
+   "h": 152
+  },
+  "ep02:props:camera-normal": {
+   "path": "ep02/props/camera-normal.png",
+   "w": 177,
+   "h": 141
+  },
+  "ep02:props:cash": {
+   "path": "ep02/props/cash.png",
+   "w": 133,
+   "h": 113
+  },
+  "ep02:props:crate": {
+   "path": "ep02/props/crate.png",
+   "w": 226,
+   "h": 156
+  },
+  "ep02:props:door-closed": {
+   "path": "ep02/props/door-closed.png",
+   "w": 196,
+   "h": 239
+  },
+  "ep02:props:door-open": {
+   "path": "ep02/props/door-open.png",
+   "w": 240,
+   "h": 245
+  },
+  "ep02:props:gate-lowered": {
+   "path": "ep02/props/gate-lowered.png",
+   "w": 189,
+   "h": 246
+  },
+  "ep02:props:gate-raised": {
+   "path": "ep02/props/gate-raised.png",
+   "w": 210,
+   "h": 169
+  },
+  "ep02:props:gold-bar": {
+   "path": "ep02/props/gold-bar.png",
+   "w": 135,
+   "h": 98
+  },
+  "ep02:props:laser-off": {
+   "path": "ep02/props/laser-off.png",
+   "w": 122,
+   "h": 133
+  },
+  "ep02:props:laser-on": {
+   "path": "ep02/props/laser-on.png",
+   "w": 133,
+   "h": 133
+  },
+  "ep02:props:loot-bag": {
+   "path": "ep02/props/loot-bag.png",
+   "w": 224,
+   "h": 160
+  },
+  "ep02:props:panel-off": {
+   "path": "ep02/props/panel-off.png",
+   "w": 149,
+   "h": 142
+  },
+  "ep02:props:panel-on": {
+   "path": "ep02/props/panel-on.png",
+   "w": 154,
+   "h": 142
+  },
+  "ep02:props:portal": {
+   "path": "ep02/props/portal.png",
+   "w": 302,
+   "h": 252
+  },
+  "ep02:props:pressure-down": {
+   "path": "ep02/props/pressure-down.png",
+   "w": 196,
+   "h": 75
+  },
+  "ep02:props:pressure-up": {
+   "path": "ep02/props/pressure-up.png",
+   "w": 198,
+   "h": 85
+  },
+  "ep02:props:radio-off": {
+   "path": "ep02/props/radio-off.png",
+   "w": 81,
+   "h": 174
+  },
+  "ep02:props:radio-on": {
+   "path": "ep02/props/radio-on.png",
+   "w": 119,
+   "h": 175
+  },
+  "ep02:props:vent-closed": {
+   "path": "ep02/props/vent-closed.png",
+   "w": 169,
+   "h": 145
+  },
+  "ep02:props:vent-open": {
+   "path": "ep02/props/vent-open.png",
+   "w": 180,
+   "h": 145
+  }
+ },
+ "skins": {
+  "ep02": {
+   "aya": {
+    "frameWidth": 138,
+    "frameHeight": 138,
+    "footY": 119,
+    "validated": true,
+    "anims": {
+     "idle": [
+      "idle-00.png",
+      "idle-01.png",
+      "idle-02.png"
+     ],
+     "jump": [
+      "jump-00.png",
+      "jump-01.png",
+      "jump-02.png",
+      "jump-03.png"
+     ],
+     "run": [
+      "run-00.png",
+      "run-01.png",
+      "run-02.png",
+      "run-03.png"
+     ],
+     "walk": [
+      "walk-00.png",
+      "walk-01.png",
+      "walk-02.png",
+      "walk-03.png"
+     ]
+    },
+    "detected": 15,
+    "expected": 15
+   },
+   "nail": {
+    "frameWidth": 138,
+    "frameHeight": 138,
+    "footY": 119,
+    "validated": true,
+    "anims": {
+     "idle": [
+      "idle-00.png",
+      "idle-01.png",
+      "idle-02.png"
+     ],
+     "jump": [
+      "jump-00.png",
+      "jump-01.png",
+      "jump-02.png",
+      "jump-03.png"
+     ],
+     "run": [
+      "run-00.png",
+      "run-01.png",
+      "run-02.png",
+      "run-03.png"
+     ],
+     "walk": [
+      "walk-00.png",
+      "walk-01.png",
+      "walk-02.png",
+      "walk-03.png"
+     ]
+    },
+    "detected": 15,
+    "expected": 15
+   },
+   "lea": {
+    "frameWidth": 138,
+    "frameHeight": 138,
+    "footY": 119,
+    "validated": true,
+    "anims": {
+     "idle": [
+      "idle-00.png",
+      "idle-01.png",
+      "idle-02.png"
+     ],
+     "jump": [
+      "jump-00.png",
+      "jump-01.png",
+      "jump-02.png",
+      "jump-03.png"
+     ],
+     "run": [
+      "run-00.png",
+      "run-01.png",
+      "run-02.png",
+      "run-03.png"
+     ],
+     "walk": [
+      "walk-00.png",
+      "walk-01.png",
+      "walk-02.png",
+      "walk-03.png"
+     ]
+    },
+    "detected": 15,
+    "expected": 15
+   },
+   "tom": {
+    "frameWidth": 138,
+    "frameHeight": 138,
+    "footY": 119,
+    "validated": true,
+    "anims": {
+     "idle": [
+      "idle-00.png",
+      "idle-01.png",
+      "idle-02.png"
+     ],
+     "jump": [
+      "jump-00.png",
+      "jump-01.png",
+      "jump-02.png",
+      "jump-03.png"
+     ],
+     "run": [
+      "run-00.png",
+      "run-01.png",
+      "run-02.png",
+      "run-03.png"
+     ],
+     "walk": [
+      "walk-00.png",
+      "walk-01.png",
+      "walk-02.png",
+      "walk-03.png"
+     ]
+    },
+    "detected": 15,
+    "expected": 15
+   }
   }
  }
 }

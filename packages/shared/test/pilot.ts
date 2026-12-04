@@ -2,7 +2,7 @@
  * Pilote de test : joue l'épisode avec de VRAIES entrées clavier (bits), sans téléportation.
  * Uniquement pour les tests (aucun bot dans le jeu). Sert à prouver qu'un parcours complet existe.
  */
-import { BTN, PHYS, PLAYER_H, PLAYER_W, SPIKE_H, TICK_RATE, World, buildCollider, entitiesOf, overlaps, type PlayerState } from '../src/index';
+import { BTN, PHYS, PLAYER_H, PLAYER_W, SPIKE_H, TICK_RATE, World, buildCollider, carryOpts, entitiesOf, laserActive, overlaps, type PlayerState } from '../src/index';
 
 export type Ctrl = (p: PlayerState, t: number) => number;
 
@@ -60,6 +60,9 @@ export class Pilot {
       // pics rythmés juste devant : attendre une fenêtre assez longue pour traverser
       const sp = this.spikesAhead(p, dir);
       if (sp && sp.period && p.onGround && !this.spikeWindowOk(sp)) return bits;
+      // laser juste devant (épisode 2) : attendre qu'il reste éteint le temps de passer
+      const lz = this.laserAhead(p, dir);
+      if (lz && p.onGround && !this.laserWindowOk(lz, p)) return bits;
       bits |= dir > 0 ? BTN.right : BTN.left;
       const forced = opts.jumpAt?.some((jx) => Math.abs(cx(p) - jx) < 8) ?? false;
       if (!opts.noJump && p.onGround && !p.climbing && hold === 0 && !(p.prevBits & BTN.jump) && (forced || this.shouldJump(p, dir, Math.abs(d)))) {
@@ -95,6 +98,21 @@ export class Pilot {
     if (phase < act) return false;
     const cross = Math.ceil(((s.w + PLAYER_W + 10) / PHYS.runSpeed) * TICK_RATE) + 2;
     return period - phase >= cross;
+  }
+
+  private laserAhead(p: PlayerState, dir: number) {
+    return entitiesOf(this.w.zone, 'laser').find((l) => {
+      const gap = dir > 0 ? l.x - (p.x + PLAYER_W) : p.x - (l.x + l.w);
+      return gap >= -2 && gap <= 24 && p.y < l.y + l.h && p.y + PLAYER_H > l.y;
+    });
+  }
+
+  private laserWindowOk(l: { x: number; w: number }, p: PlayerState) {
+    const speed = PHYS.runSpeed * carryOpts(this.w.zone, p.carrying).speedFactor;
+    const cross = Math.ceil(((l.w + PLAYER_W + 40) / speed) * TICK_RATE) + 4;
+    const def = entitiesOf(this.w.zone, 'laser').find((x) => x.x === l.x)!;
+    for (let t = 0; t < cross; t++) if (laserActive(def, this.w.tick + t, this.w.switches)) return false;
+    return true;
   }
 
   /** Monter sur la tête du porteur (sauter dessus puis se centrer). */
