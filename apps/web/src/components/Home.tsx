@@ -4,6 +4,7 @@ import { AVATARS, getEpisode } from '@channel10/shared';
 import { CATALOG, artBackground, type CatalogEntry } from '@/lib/catalog';
 import { fetchProgress, isUnlocked, type ServerProgress } from '@/lib/profile';
 import { portrait } from './AvatarCard';
+import { Check, ChevronLeft, ChevronRight, EpisodeIcon, Gem, Info, Lock, Play, Stars, X, ico } from './Icons';
 import { sfx } from '@/lib/audio';
 
 const HERO_ROLES: Record<string, string> = { aya: 'La meneuse', nail: 'Le casse-cou', lea: 'La stratège', tom: 'Le bricoleur' };
@@ -36,9 +37,9 @@ function Row({ title, children, id }: { title: string; children: ReactNode; id: 
     <section className="row-section" aria-labelledby={id}>
       <h2 className="row-title" id={id}>{title}</h2>
       <div className="row-wrap">
-        <button className="row-arrow left" hidden={!edges.left} aria-label={`${title} : défiler vers la gauche`} onClick={() => scroll(-1)}>‹</button>
+        <button className="row-arrow left" hidden={!edges.left} aria-label={`${title} : défiler vers la gauche`} onClick={() => scroll(-1)}><ChevronLeft {...ico()} /></button>
         <div className="row-track" ref={ref}>{children}</div>
-        <button className="row-arrow right" hidden={!edges.right} aria-label={`${title} : défiler vers la droite`} onClick={() => scroll(1)}>›</button>
+        <button className="row-arrow right" hidden={!edges.right} aria-label={`${title} : défiler vers la droite`} onClick={() => scroll(1)}><ChevronRight {...ico()} /></button>
       </div>
     </section>
   );
@@ -48,9 +49,9 @@ function Meta({ e, prog }: { e: CatalogEntry; prog: ServerProgress | null }) {
   const rec = prog?.episodes[e.number];
   return (
     <div className="meta">
-      {rec ? <span className="meta-stars" aria-label={`${rec.stars} étoiles sur 3`}>{'★'.repeat(rec.stars)}<span className="off">{'★'.repeat(3 - rec.stars)}</span></span>
+      {rec ? <span className="meta-stars" aria-label={`${rec.stars} étoiles sur 3`}><Stars n={rec.stars} /></span>
         : !e.available ? <span className="meta-soon">Bientôt</span>
-        : isUnlocked(prog, e.number) ? <span className="meta-new">Nouveau</span> : <span className="meta-soon">🔒 Verrouillé</span>}
+        : isUnlocked(prog, e.number) ? <span className="meta-new">Nouveau</span> : <span className="meta-soon"><Lock {...ico()} /> Verrouillé</span>}
       <span>Épisode {e.number}</span>
       {e.available && <span>6 zones</span>}
       <span className="meta-box">Solo · 2 à 4 joueurs</span>
@@ -77,17 +78,17 @@ export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
     <div className="ep-overlay" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
       <div className="ep-modal" role="dialog" aria-modal="true" aria-labelledby="ep-modal-title">
         <div className="ep-modal-art" style={{ backgroundImage: artBackground(e, 'banniere') }}>
-          {!e.still && <span className="art-glyph big" aria-hidden="true">{e.glyph}</span>}
-          <button ref={closeRef} className="ep-close" aria-label="Fermer" onClick={onClose}>✕</button>
+          {!e.still && <span className="art-glyph big" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
+          <button ref={closeRef} className="ep-close" aria-label="Fermer" onClick={onClose}><X {...ico()} /></button>
           <div className="ep-modal-head">
             <h2 id="ep-modal-title" className="ep-title">{e.title}</h2>
             <div className="hero-actions">
               {e.available && unlocked ? (
                 <>
-                  <button className="cta play" onClick={() => onSolo(e.number)}><span aria-hidden="true">▶</span> Jouer en solo</button>
+                  <button className="cta play" onClick={() => onSolo(e.number)}><Play {...ico({ fill: 'currentColor' })} /> Jouer en solo</button>
                   <button className="cta ghost" onClick={() => onMulti(e.number)}>Jouer à plusieurs</button>
                 </>
-              ) : e.available ? <span className="cta disabled" aria-disabled="true">🔒 Terminez l&apos;épisode {e.number - 1} pour débloquer</span>
+              ) : e.available ? <span className="cta disabled" aria-disabled="true"><Lock {...ico()} /> Terminez l&apos;épisode {e.number - 1} pour débloquer</span>
                 : <span className="cta disabled" aria-disabled="true">Bientôt disponible</span>}
             </div>
           </div>
@@ -145,13 +146,13 @@ export function Home({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti
           <Meta e={featured} prog={prog} />
           <p className="hero-synopsis">{featured.synopsis}</p>
           <div className="hero-actions">
-            <button className="cta play" onClick={() => onSolo(featured.number)}><span aria-hidden="true">▶</span> Jouer en solo</button>
+            <button className="cta play" onClick={() => onSolo(featured.number)}><Play {...ico({ fill: 'currentColor' })} /> Jouer en solo</button>
             <button className="cta ghost" onClick={() => onMulti(featured.number)}>Jouer à plusieurs</button>
-            <button className="cta round" onClick={() => show(featured)} aria-label={`Plus d'infos sur ${featured.title}`}>ⓘ</button>
+            <button className="cta round" onClick={() => show(featured)} aria-label={`Plus d'infos sur ${featured.title}`}><Info {...ico()} /></button>
           </div>
         </div>
         <div className="hero-side" aria-label={`${frags} fragments sur 10`}>
-          <span className="frag-icon" aria-hidden="true">💎</span>
+          <span className="frag-icon" aria-hidden="true"><Gem {...ico()} /></span>
           <span><b>{frags}</b> / 10 fragments</span>
         </div>
       </section>
@@ -163,11 +164,11 @@ export function Home({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti
               aria-label={`Épisode ${e.number} : ${e.title}${e.available ? (isUnlocked(prog, e.number) ? '' : ' (verrouillé)') : ' (bientôt)'}`}>
               <span className="top10-num" aria-hidden="true">{e.number}</span>
               <span className="poster" style={{ backgroundImage: artBackground(e, 'affiche') }}>
-                {!e.still && <span className="art-glyph" aria-hidden="true">{e.glyph}</span>}
+                {!e.still && <span className="art-glyph" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
                 <span className="poster-title">{e.title}</span>
                 {!e.available && <span className="badge-soon">Bientôt</span>}
-                {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon">🔒</span>}
-                {prog?.fragments.includes(e.number) && <span className="badge-done" aria-label="Terminé">✓</span>}
+                {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon" aria-label="Verrouillé"><Lock {...ico()} /></span>}
+                {prog?.fragments.includes(e.number) && <span className="badge-done" aria-label="Terminé"><Check {...ico()} /></span>}
               </span>
             </button>
           ))}
@@ -210,7 +211,7 @@ export function EpisodesGrid({ onSolo, onMulti }: { onSolo: (n: number) => void;
     <div className="page-section">
       <div className="page-head">
         <h1 className="page-title">Épisodes</h1>
-        <span className="chip">💎 {prog?.fragments.length ?? 0} / 10 fragments</span>
+        <span className="chip"><Gem {...ico()} /> {prog?.fragments.length ?? 0} / 10 fragments</span>
       </div>
       <p className="muted">Chaque épisode terminé rapporte un fragment de télécommande et débloque la chaîne suivante.</p>
       <div className="grid-posters">
@@ -218,12 +219,12 @@ export function EpisodesGrid({ onSolo, onMulti }: { onSolo: (n: number) => void;
           <button key={e.number} className={`grid-poster${e.available ? '' : ' locked'}`} onClick={() => { sfx.click(); setOpen(e); }}
             aria-label={`Épisode ${e.number} : ${e.title}${e.available ? '' : ' (bientôt)'}`}>
             <span className="poster" style={{ backgroundImage: artBackground(e, 'affiche') }}>
-              {!e.still && <span className="art-glyph" aria-hidden="true">{e.glyph}</span>}
+              {!e.still && <span className="art-glyph" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
               <span className="poster-num">{String(e.number).padStart(2, '0')}</span>
               <span className="poster-title">{e.title}</span>
               {!e.available && <span className="badge-soon">Bientôt</span>}
-              {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon">🔒</span>}
-              {prog?.episodes[e.number] && <span className="badge-done" aria-label="Terminé">{'★'.repeat(prog.episodes[e.number]!.stars)}</span>}
+              {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon" aria-label="Verrouillé"><Lock {...ico()} /></span>}
+              {prog?.episodes[e.number] && <span className="badge-done" aria-label="Terminé"><Stars n={prog.episodes[e.number]!.stars} showEmpty={false} /></span>}
             </span>
           </button>
         ))}

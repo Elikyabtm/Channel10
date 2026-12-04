@@ -8,6 +8,7 @@ import type { NetSession } from '@/lib/net';
 import { fetchProgress, getName, getSettings, isUnlocked, saveSettings, setName, type ServerProgress, type Settings } from '@/lib/profile';
 import { CATALOG, artBackground } from '@/lib/catalog';
 import { useProgress } from './Home';
+import { Check, ChevronLeft, Gem, Lock, Play, Users, ico } from './Icons';
 import { sfx } from '@/lib/audio';
 import { authEnabled, requestPasswordReset, setNewPassword, signIn, signOut, signUp, useAccount, useRecovery } from '@/lib/auth';
 
@@ -45,7 +46,7 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
         </div>
         <p className="error" role="alert">{err}</p>
       </div>
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
     </>
   );
 }
@@ -65,8 +66,8 @@ export function EpisodePicker({ value, onChange, prog, disabled = false }: {
             title={ok ? e.title : `Terminez l'épisode ${e.number - 1} pour débloquer ${e.title}`}>
             <span className="ep-pick-num">Épisode {String(e.number).padStart(2, '0')}</span>
             <span className="ep-pick-title">{e.title}</span>
-            {!ok && <span className="ep-pick-lock">🔒 Terminez l&apos;épisode {e.number - 1}</span>}
-            {prog?.fragments.includes(e.number) && <span className="ep-pick-done" aria-label="Terminé">✓</span>}
+            {!ok && <span className="ep-pick-lock"><Lock {...ico()} /> Terminez l&apos;épisode {e.number - 1}</span>}
+            {prog?.fragments.includes(e.number) && <span className="ep-pick-done" aria-label="Terminé"><Check {...ico()} /></span>}
           </button>
         );
       })}
@@ -114,7 +115,7 @@ export function SoloScreen({ start, back, episode, setEpisode }: {
         <label htmlFor="pseudo-solo" className="sr-only">Pseudo</label>
         <input id="pseudo-solo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') go(); }} placeholder="Votre pseudo" autoComplete="nickname" />
-        <button className="cta play" disabled={busy} onClick={go}><span aria-hidden="true">▶</span> {busy ? 'Lancement…' : 'Jouer'}</button>
+        <button className="cta play" disabled={busy} onClick={go}><Play {...ico({ fill: 'currentColor' })} /> {busy ? 'Lancement…' : 'Jouer'}</button>
       </div>
       <p className="error" role="alert">{err}</p>
       <p className="muted">Partie solo · les obstacles coopératifs ont une variante pour un joueur.</p>
@@ -152,7 +153,7 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
           <span className="subtitle">Épisode {String(lobby.episode).padStart(2, '0')} · {ep?.title}</span>
         </div>
         {!solo && <div className="row">
-          <span className="players-badge" aria-label="Nombre de joueurs">▮▮▮ {lobby.players.length} / {lobby.maxPlayers}</span>
+          <span className="players-badge" aria-label="Nombre de joueurs"><Users {...ico()} /> {lobby.players.length} / {lobby.maxPlayers}</span>
           <button className="code-badge" title="Copier le code" onClick={() => { navigator.clipboard?.writeText(lobby.code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
             {lobby.code}
           </button>
@@ -182,7 +183,7 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
       </div>
       <p className="error" role="alert">{err || (copied ? '' : '')}</p>
       {copied && <p style={{ color: 'var(--ok)', margin: 0 }}>Code copié : partagez-le à vos amis.</p>}
-      <button className="btn ghost back" onClick={leave}>{solo ? '◀ Retour' : '◀ Quitter le salon'}</button>
+      <button className="btn ghost back" onClick={leave}><ChevronLeft {...ico()} /> {solo ? 'Retour' : 'Quitter le salon'}</button>
     </>
   );
 }
@@ -220,7 +221,7 @@ export function OptionsScreen({ back }: { back: () => void }) {
     <>
       <h1 className="title">Options</h1>
       <div className="panel"><OptionsPanel /></div>
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
     </>
   );
 }
@@ -235,7 +236,7 @@ export function CreditsScreen({ back }: { back: () => void }) {
         <p>Illustrations, personnages et décors : pack d&apos;assets du projet.<br />Moteur : Phaser 3 · Réseau : Colyseus · Interface : Next.js.</p>
         <p style={{ color: 'var(--muted)', fontSize: 14 }}>Prototype privé. Les références aux séries sont provisoires : droits à obtenir ou éléments à remplacer avant toute publication.</p>
       </div>
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
     </>
   );
 }
@@ -252,7 +253,7 @@ export function TrainingSetup({ start, back }: { start: (a: AvatarId) => void; b
         <AvatarCard slot={i} avatar={a} name="Vous" onPrev={() => setI((i + 3) % 4)} onNext={() => setI((i + 1) % 4)} me />
       </div>
       <VMenu items={[{ label: 'Commencer', onSelect: () => start(a) }]} />
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
     </>
   );
 }
@@ -304,7 +305,7 @@ export function AccountScreen({ back }: { back: () => void }) {
       <>
         <h1 className="title">Compte</h1>
         <div className="panel" style={{ maxWidth: 520 }}><p style={{ margin: 0 }}>Les comptes ne sont pas encore activés sur ce site. Vous jouez en invité : votre progression est gardée sur cet appareil.</p></div>
-        <button className="btn ghost back" onClick={back}>◀ Retour</button>
+        <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
       </>
     );
   }
@@ -334,7 +335,7 @@ export function AccountScreen({ back }: { back: () => void }) {
       {account && !recovery && (
         <div className="panel account" style={{ display: 'grid', gap: 12, minWidth: 'min(460px, 90%)' }}>
           <p style={{ margin: 0 }}>Connecté : <strong>{account.pseudo || account.email}</strong><br /><span className="muted">{account.email}</span></p>
-          <p style={{ margin: 0 }}>💎 {prog?.fragments.length ?? 0} / 10 fragments · votre progression vous suit sur tous vos appareils.</p>
+          <p style={{ margin: 0 }}><Gem {...ico()} /> {prog?.fragments.length ?? 0} / 10 fragments · votre progression vous suit sur tous vos appareils.</p>
           <button className="btn" onClick={() => signOut()}>Se déconnecter</button>
         </div>
       )}
@@ -358,12 +359,12 @@ export function AccountScreen({ back }: { back: () => void }) {
           )}
           <button className="btn primary" type="submit" disabled={busy}>{mode === 'in' ? 'Se connecter' : mode === 'up' ? 'Créer mon compte' : 'Recevoir le lien'}</button>
           {mode === 'in' && <button type="button" className="linkbtn" onClick={() => { setMode('forgot'); setErr(''); setMsg(''); }}>Mot de passe oublié ?</button>}
-          {mode === 'forgot' && <button type="button" className="linkbtn" onClick={() => { setMode('in'); setErr(''); setMsg(''); }}>◀ Retour à la connexion</button>}
+          {mode === 'forgot' && <button type="button" className="linkbtn" onClick={() => { setMode('in'); setErr(''); setMsg(''); }}><ChevronLeft {...ico()} /> Retour à la connexion</button>}
           {msg && <p style={{ color: 'var(--ok)', margin: 0 }} role="status">{msg}</p>}
           <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>
         </form>
       )}
-      <button className="btn ghost back" onClick={back}>◀ Retour</button>
+      <button className="btn ghost back" onClick={back}><ChevronLeft {...ico()} /> Retour</button>
     </>
   );
 }

@@ -399,3 +399,14 @@ button { font-family: inherit; }
 .ep-pick-lock { position: absolute; top: 8px; right: 8px; left: 8px; font-size: 12px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 2px 6px; }
 .ep-pick-done { position: absolute; top: 8px; right: 10px; color: var(--ok, #6dff9b); font-weight: 800; }
 @media (max-width: 760px) { .ep-pick { width: min(100%, 300px); height: 80px; } }
+
+/* icônes (Lucide) : suivent la taille et la couleur du texte */
+.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex-shrink: 0; }
+.ico.star { color: var(--gold); }
+.ico.star.off { color: #4a4160; }
+.frag-icon { color: var(--gold); display: inline-grid; }
+.art-glyph .ico { color: #fff; }
+.stars-big .ico { vertical-align: middle; }
+.stars-big .off .ico { fill: currentColor; }
+.hack-seq .ico { width: .9em; height: .9em; vertical-align: 0; }
+.alert-label, .loot-chip, .warmth-label { display: inline-flex; align-items: center; gap: 5px; }

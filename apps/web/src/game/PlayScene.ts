@@ -446,7 +446,11 @@ export class PlayScene extends Phaser.Scene {
       img.setScale(60 / img.width);
       const bar = this.own(this.add.graphics().setDepth(6));
       // éclair : distingue un panneau de sécurité (à activer ensemble) d'un terminal à pirater
-      this.own(this.add.text(pn.x, pn.y - 62, '⚡', { fontSize: '22px' }).setOrigin(0.5, 1).setDepth(6));
+      const bolt = this.own(this.add.graphics().setDepth(6));
+      bolt.fillStyle(0xffd23f, 1).lineStyle(2, 0x2a1146, 1);
+      const bx = pn.x, by = pn.y - 86;
+      const pts = [{ x: bx + 3, y: by }, { x: bx - 7, y: by + 13 }, { x: bx, y: by + 13 }, { x: bx - 3, y: by + 24 }, { x: bx + 8, y: by + 9 }, { x: bx + 1, y: by + 9 }];
+      bolt.fillPoints(pts, true).strokePoints(pts, true);
       this.panels.set(pn.id, { def: pn, img, bar });
     }
     for (const d of entitiesOf(z, 'deposit')) {
@@ -672,7 +676,7 @@ export class PlayScene extends Phaser.Scene {
     for (const [id, img] of this.loot) if (!seenLoot.has(id)) { img.destroy(); this.loot.delete(id); }
     for (const [id, count, need] of sys.loot?.dep ?? []) {
       const label = this.deposits.get(id);
-      if (label) label.setText(count >= need ? 'Butin sécurisé ✓' : `Butin : ${count} / ${need}`).setColor(count >= need ? '#6dff9b' : '#ffe27a');
+      if (label) label.setText(count >= need ? 'Butin sécurisé' : `Butin : ${count} / ${need}`).setColor(count >= need ? '#6dff9b' : '#ffe27a');
     }
     for (const [id, img] of this.vents) {
       const v = this.zone.entities.find((e) => e.id === id) as Ent<'vent'>;

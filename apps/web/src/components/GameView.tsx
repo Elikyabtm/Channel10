@@ -7,6 +7,7 @@ import {
   PLAYER_MAX_HP,
 } from '@channel10/shared';
 import { sfx } from '@/lib/audio';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, Menu, Siren, Snowflake, Star, Users, ico } from './Icons';
 import { GameController, type RPlayer, type RState } from '@/game/controller';
 import type { Manifest } from '@/game/textures';
 import type { NetSession } from '@/lib/net';
@@ -155,10 +156,10 @@ export function GameView(props: Props) {
           <HackOverlay ctrl={ctrl} solo={solo} />
           <div className="hud-right">
             <span className="chip">{epTitle} · {hud.zone.name}</span>
-            {hud.zone.cold && <span className="chip" title="Zone glaciale">❄️ Froid</span>}
-            {isOnline && !solo && <span className="chip" aria-label="Nombre de joueurs">👥 {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
+            {hud.zone.cold && <span className="chip" title="Zone glaciale"><Snowflake {...ico()} /> Froid</span>}
+            {isOnline && !solo && <span className="chip" aria-label="Nombre de joueurs"><Users {...ico()} /> {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
             <button type="button" className="chip hud-btn" aria-label="Menu pause (Échap)" title="Pause, options et retour à l'accueil (Échap)"
-              onMouseDown={(e) => e.preventDefault()} onClick={() => setPaused(true)}>☰ Menu</button>
+              onMouseDown={(e) => e.preventDefault()} onClick={() => setPaused(true)}><Menu {...ico()} /> Menu</button>
           </div>
           {zoneCard && (
             <div className="zone-card" key={zoneCard.key}>
@@ -205,13 +206,13 @@ export function GameView(props: Props) {
             <h2 className="title">{result ? 'Épisode terminé !' : 'Parcours terminé !'}</h2>
             {result && (
               <>
-                <div className="stars-big" aria-label={`${result.stars} étoiles`}>{[1, 2, 3].map((i) => <span key={i} className={i <= result.stars ? '' : 'off'}>★</span>)}</div>
+                <div className="stars-big" aria-label={`${result.stars} étoiles`}>{[1, 2, 3].map((i) => <span key={i} className={i <= result.stars ? '' : 'off'}><Star {...ico({ fill: 'currentColor' })} /></span>)}</div>
                 <div className="stat-row">
                   <span><b>{fmtTime(result.time)}</b>temps</span>
                   <span><b>{result.deaths}</b>chutes</span>
                   <span><b>{result.wipes}</b>reprises</span>
                 </div>
-                <p>💎 Fragment de télécommande n°{result.fragment} récupéré !</p>
+                <p><Gem {...ico()} /> Fragment de télécommande n°{result.fragment} récupéré !</p>
               </>
             )}
             {result ? (
@@ -245,8 +246,8 @@ function MeHud({ me, cold, skin, zone }: { me: RPlayer; cold: boolean; skin?: st
       <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(me.avatar, skin)})` }} />
       <div>
         <Hearts hp={me.hp} />
-        {me.hidden && !me.busy && <div className="warmth-label">🫥 Caché</div>}
-        {loot && <div className="warmth-label">💰 {LOOT_CARRY[loot].label} · vous êtes ralenti</div>}
+        {me.hidden && !me.busy && <div className="warmth-label"><EyeOff {...ico()} /> Caché</div>}
+        {loot && <div className="warmth-label"><Coins {...ico()} /> {LOOT_CARRY[loot].label} · vous êtes ralenti</div>}
         {cold && (
           <>
             <div className="warmth" aria-label={`Chaleur ${Math.round(me.warmth)} %`}><i style={{ width: `${me.warmth}%` }} /></div>
@@ -293,7 +294,7 @@ function AlertGauge({ st }: { st: RState }) {
   const label = a.alarm ? 'ALARME' : tier === 2 ? 'Alerte rouge' : tier === 1 ? 'Méfiance' : 'Discret';
   return (
     <div className={`alert-gauge t${a.alarm ? 3 : tier}`} role="meter" aria-label={`Alerte ${a.lv} %`} aria-valuenow={a.lv} aria-valuemin={0} aria-valuemax={100}>
-      <span className="alert-label">🚨 {label}</span>
+      <span className="alert-label"><Siren {...ico()} /> {label}</span>
       <div className="alert-bar">
         <i style={{ width: `${Math.min(100, a.lv)}%` }} />
         <b style={{ left: `${ALERT.tier1}%` }} /><b style={{ left: `${ALERT.tier2}%` }} />
@@ -306,11 +307,11 @@ function LootChip({ st }: { st: RState }) {
   const l = st.sys.loot as { dep: [string, number, number][] };
   if (!l.dep.length) return null;
   const [, count, need] = l.dep[0];
-  return <div className="loot-chip">💰 Butin déposé : <b>{Math.min(count, need)} / {need}</b>{count >= need ? ' ✓' : ''}</div>;
+  return <div className="loot-chip"><Coins {...ico()} /> Butin déposé : <b>{Math.min(count, need)} / {need}</b>{count >= need && <> <Check {...ico()} /></>}</div>;
 }
 
 const LOOT_NAME: Record<string, string> = { cash: 'la liasse', bag: 'le sac de butin', gold: "le lingot d'or" };
-const ARROW: Record<string, string> = { U: '↑', D: '↓', L: '←', R: '→' };
+const ARROW = { U: ArrowUp, D: ArrowDown, L: ArrowLeft, R: ArrowRight } as const;
 
 /** Mini-jeu de piratage : séquence de flèches à taper (état lu dans la simulation, rafraîchi à 30 Hz). */
 function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
@@ -336,7 +337,7 @@ function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
     <div className="hack" role="dialog" aria-label="Piratage du terminal">
       <div className="hack-title">Piratage en cours…</div>
       <div className="hack-seq">
-        {run.seq.split('').map((k, i) => <span key={i} className={i < run.progress ? 'done' : i === run.progress ? 'cur' : ''}>{ARROW[k]}</span>)}
+        {run.seq.split('').map((k, i) => { const A = ARROW[k as keyof typeof ARROW]; return <span key={i} className={i < run.progress ? 'done' : i === run.progress ? 'cur' : ''}><A {...ico({ strokeWidth: 3 })} /></span>; })}
       </div>
       <div className="hack-timer"><i style={{ width: `${frac * 100}%` }} className={frac < 0.3 ? 'low' : ''} /></div>
       <div className="hack-help">Tapez les flèches dans l&apos;ordre · une erreur fait monter l&apos;alerte · <span className="kbd">E</span> abandonner</div>

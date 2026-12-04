@@ -13,7 +13,7 @@ export interface CatalogEntry extends EpisodeInfo {
   tags: string[];
   /** Deux couleurs du dégradé provisoire. */
   colors: [string, string];
-  /** Emoji décoratif du visuel provisoire (en attendant les affiches). */
+  /** Icône décorative du visuel provisoire (en attendant les affiches), voir components/Icons.tsx. */
   glyph: string;
   /** Visuel provisoire déjà disponible (décor du jeu). */
   still?: string;
@@ -22,20 +22,20 @@ export interface CatalogEntry extends EpisodeInfo {
 const EXTRA: Record<number, Omit<CatalogEntry, keyof EpisodeInfo>> = {
   1: {
     synopsis: 'Aspirés par la télévision, les quatre amis se réveillent dans un royaume pris par les glaces. Torches, braseros, pont-levis et lac gelé : il faudra s\'entraider pour atteindre le Mur avant le Roi de glace.',
-    tags: ['Aventure', 'Froid', 'Coopération'], colors: ['#1d3b6b', '#9fc6ff'], glyph: '❄️', still: '/assets/ep01/backgrounds/06-wall.jpg',
+    tags: ['Aventure', 'Froid', 'Coopération'], colors: ['#1d3b6b', '#9fc6ff'], glyph: 'snowflake', still: '/assets/ep01/backgrounds/06-wall.jpg',
   },
   2: {
     synopsis: 'Un braquage impossible dans une banque-imprimerie. Caméras, gardes et chiens, lasers, terminaux à pirater et panneaux à couper ensemble : entrez sans déclencher l\'alarme, emportez le butin, puis fuyez par le tunnel avant la police.',
-    tags: ['Braquage', 'Infiltration', 'Coopération'], colors: ['#5a0d12', '#e0443e'], glyph: '💰', still: '/assets/ep02/backgrounds/02-05-coffre.jpg',
+    tags: ['Braquage', 'Infiltration', 'Coopération'], colors: ['#5a0d12', '#e0443e'], glyph: 'banknote', still: '/assets/ep02/backgrounds/02-05-coffre.jpg',
   },
-  3: { synopsis: 'Enfermés dans une prison de haute sécurité, les héros préparent l\'évasion : diversions, cachettes et tunnel secret.', tags: ['Évasion', 'Discrétion'], colors: ['#2b3440', '#c9a35c'], glyph: '🔦' },
-  4: { synopsis: 'Une petite ville tranquille cache un monde à l\'envers. Passez d\'une dimension à l\'autre pour retrouver le chemin.', tags: ['Mystère', 'Dimensions'], colors: ['#2a0b2e', '#ff3b3b'], glyph: '🚲' },
-  5: { synopsis: 'Des jeux d\'enfants devenus géants et dangereux. Mémoire, timing et sang-froid sont les seules règles.', tags: ['Épreuves', 'Timing'], colors: ['#0f4d47', '#ff4f8b'], glyph: '🎲' },
-  6: { synopsis: 'La ville est tombée. Faites le moins de bruit possible, barricadez les rues et sauvez les survivants.', tags: ['Survie', 'Sauvetage'], colors: ['#2c2a1c', '#8fa65a'], glyph: '🧟' },
-  7: { synopsis: 'Une ville vide, des cartes à jouer géantes et un compte à rebours. Chaque joueur détient une partie de la solution.', tags: ['Énigmes', 'Logique'], colors: ['#14141f', '#e8c547'], glyph: '🃏' },
-  8: { synopsis: 'Un pensionnat gothique, des corbeaux et des passages secrets. Une enquête à mener au clair de lune.', tags: ['Enquête', 'Gothique'], colors: ['#141018', '#8a7fb5'], glyph: '🐦‍⬛' },
-  9: { synopsis: 'Sous la lune rouge, humains et vampires doivent unir leurs pouvoirs pour briser un rituel avant l\'aube.', tags: ['Magie', 'Pouvoirs'], colors: ['#3b0610', '#ff6a3d'], glyph: '🌕' },
-  10: { synopsis: 'La Terre est dévastée. Rassemblez les dernières ressources et fuyez vers l\'espace avant la vague finale. Le dernier fragment vous attend.', tags: ['Survie', 'Finale'], colors: ['#0e2a24', '#7fffd4'], glyph: '🚀' },
+  3: { synopsis: 'Enfermés dans une prison de haute sécurité, les héros préparent l\'évasion : diversions, cachettes et tunnel secret.', tags: ['Évasion', 'Discrétion'], colors: ['#2b3440', '#c9a35c'], glyph: 'flashlight' },
+  4: { synopsis: 'Une petite ville tranquille cache un monde à l\'envers. Passez d\'une dimension à l\'autre pour retrouver le chemin.', tags: ['Mystère', 'Dimensions'], colors: ['#2a0b2e', '#ff3b3b'], glyph: 'bike' },
+  5: { synopsis: 'Des jeux d\'enfants devenus géants et dangereux. Mémoire, timing et sang-froid sont les seules règles.', tags: ['Épreuves', 'Timing'], colors: ['#0f4d47', '#ff4f8b'], glyph: 'dices' },
+  6: { synopsis: 'La ville est tombée. Faites le moins de bruit possible, barricadez les rues et sauvez les survivants.', tags: ['Survie', 'Sauvetage'], colors: ['#2c2a1c', '#8fa65a'], glyph: 'skull' },
+  7: { synopsis: 'Une ville vide, des cartes à jouer géantes et un compte à rebours. Chaque joueur détient une partie de la solution.', tags: ['Énigmes', 'Logique'], colors: ['#14141f', '#e8c547'], glyph: 'spade' },
+  8: { synopsis: 'Un pensionnat gothique, des corbeaux et des passages secrets. Une enquête à mener au clair de lune.', tags: ['Enquête', 'Gothique'], colors: ['#141018', '#8a7fb5'], glyph: 'bird' },
+  9: { synopsis: 'Sous la lune rouge, humains et vampires doivent unir leurs pouvoirs pour briser un rituel avant l\'aube.', tags: ['Magie', 'Pouvoirs'], colors: ['#3b0610', '#ff6a3d'], glyph: 'moon' },
+  10: { synopsis: 'La Terre est dévastée. Rassemblez les dernières ressources et fuyez vers l\'espace avant la vague finale. Le dernier fragment vous attend.', tags: ['Survie', 'Finale'], colors: ['#0e2a24', '#7fffd4'], glyph: 'rocket' },
 };
 
 export const CATALOG: CatalogEntry[] = EPISODES.map((e) => ({ ...e, ...EXTRA[e.number]! }));
