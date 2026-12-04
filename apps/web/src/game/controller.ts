@@ -1,6 +1,6 @@
 'use client';
 import {
-  DT, INPUT_BATCH, INTERP_DELAY_MS, MSG, PHYS, World, buildCollider, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
+  DT, INPUT_BATCH, INTERP_DELAY_MS, MSG, World, buildCollider, carryOpts, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
   type AvatarId, type DecodedPlayer, type DynView, type EpisodeDef, type GameEvent, type MoveState, type PlayerAnim, type Snapshot, type ZoneDef,
 } from '@channel10/shared';
 import type { NetSession } from '@/lib/net';
@@ -10,6 +10,8 @@ export interface RPlayer {
   id: string; slot: number; avatar: AvatarId; name: string; isMe: boolean;
   x: number; y: number; vx: number; vy: number; facing: 1 | -1; anim: PlayerAnim; status: string; hp: number; warmth: number;
   carrying: string | null; invul: boolean; statusTimer: number; reviveProgress: number; onGround: boolean;
+  /** Occupé par un système (piratage, conduit) ; caché (accroupi dans une cachette ou dans un conduit). */
+  busy: boolean; hidden: boolean;
 }
 export interface RState {
   tick: number; zone: number;
@@ -25,6 +27,8 @@ export interface RState {
   phase: Snapshot['phase'];
   phaseTimer: number;
   stats?: Snapshot['stats'];
+  /** État des systèmes propres à l'épisode (alerte, détection, piratage…), voir packages/shared/src/systems. */
+  sys: Record<string, unknown>;
 }
 export interface Roster { [id: string]: { avatar: AvatarId; name: string; slot: number } }
 
@@ -68,7 +72,7 @@ export class GameController {
   lastRenderState: RState | null = null;
   correctionCount = 0;
 
-  constructor(opts: { mode: 'online'; net: NetSession; episode: number } | { mode: 'offline'; avatar: AvatarId; name: string; previewZone?: number }) {
+  constructor(opts: { mode: 'online'; net: NetSession; episode: number } | { mode: 'offline'; avatar: AvatarId; name: string; previewZone?: number; previewEpisode?: number }) {
     this.mode = opts.mode;
     if (opts.mode === 'online') {
       this.episode = getEpisode(opts.episode)!;
@@ -78,8 +82,8 @@ export class GameController {
       this.unsub.push(opts.net.on<Snapshot>('snapshot', (s) => this.onSnapshot(s)));
       this.unsub.push(opts.net.on('lobby', () => this.updateRoster()));
     } else {
-      // aperçu développeur (?dev=1&zone=N) : une zone de l'épisode 1 en solo, hors ligne, sans progression
-      const preview = opts.previewZone !== undefined ? getEpisode(1) : null;
+      // aperçu développeur (?dev=1&ep=E&zone=N) : une zone d'un épisode en solo, hors ligne, sans progression
+      const preview = opts.previewZone !== undefined ? getEpisode(opts.previewEpisode ?? 1) ?? getEpisode(1) : null;
       this.episode = preview ?? trainingEpisode();
       this.myId = 'me';
       this.world = new World(this.episode, preview ? Math.max(0, Math.min(preview.zones.length - 1, opts.previewZone!)) : 0, { solo: true });
@@ -90,6 +94,7 @@ export class GameController {
     this.keyboard.attach();
   }
   private net: NetSession | null = null;
+  private localBusy = false;
 
   destroy() {
     this.keyboard.detach();
@@ -157,15 +162,16 @@ export class GameController {
       this.sendBuf = [];
     }
     const last = this.snaps[this.snaps.length - 1];
-    if (this.local && this.local.status === 'alive' && last.s.phase === 'playing') {
+    if (this.local && this.local.status === 'alive' && !this.localBusy && last.s.phase === 'playing') {
       this.predict(this.local, bits, last.s, last.players);
     }
   }
 
   private predict(st: MoveState & { carrying: string | null }, bits: number, s: Snapshot, players: DecodedPlayer[]) {
-    const col = buildCollider(this.zoneDef(s.zone), viewFromSnapshot(s, players), this.myId);
-    const carry = st.carrying?.startsWith('crate:');
-    stepPlayerMovement(st, bits, col, { speedFactor: carry ? PHYS.carrySpeedFactor : 1, jumpFactor: carry ? PHYS.carryJumpFactor : 1 });
+    const zone = this.zoneDef(s.zone);
+    const col = buildCollider(zone, viewFromSnapshot(s, players), this.myId);
+    // même ralentissement que le serveur (caisse, sac de butin, lingot…)
+    stepPlayerMovement(st, bits, col, carryOpts(zone, st.carrying));
   }
 
   private onSnapshot(s: Snapshot) {
@@ -179,13 +185,15 @@ export class GameController {
     // réconciliation : état serveur + rejeu des entrées non acquittées
     const me = players.find((p) => p.id === this.myId);
     if (!me) { this.local = null; return; }
+    // occupé (piratage, conduit) : le serveur ne déplace pas le personnage avec les touches, on ne prédit pas
+    this.localBusy = me.busy;
     const before = this.local ? { x: this.local.x, y: this.local.y } : null;
     this.pending = this.pending.filter((p) => p.seq > me.lastSeq);
     const st = {
       x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, onGround: me.onGround, coyote: me.coyote,
       jumpBuffer: me.jumpBuffer, climbing: me.climbing, prevBits: me.prevBits, noCut: me.noCut, status: me.status, carrying: me.carrying,
     };
-    if (me.status === 'alive' && s.phase === 'playing') for (const p of this.pending) this.predict(st, p.bits, s, players);
+    if (me.status === 'alive' && !me.busy && s.phase === 'playing') for (const p of this.pending) this.predict(st, p.bits, s, players);
     if (before) {
       const dx = before.x - st.x, dy = before.y - st.y;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) this.correctionCount++;
@@ -205,6 +213,7 @@ export class GameController {
       id: p.id, slot: r.slot, avatar: r.avatar, name: r.name, isMe: p.id === this.myId,
       x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing, anim: p.anim, status: p.status, hp: p.hp, warmth: p.warmth,
       carrying: p.carrying, invul: p.invul, statusTimer: p.statusTimer, reviveProgress: p.reviveProgress, onGround: p.onGround,
+      busy: p.busy, hidden: p.hidden,
     };
   }
 
@@ -215,6 +224,7 @@ export class GameController {
       ice: Object.fromEntries(s.ic.map(([id, st, b]) => [id, { stress: st, broken: !!b }])),
       torches: s.to.map(([id, x, y, h]) => ({ id, x, y, holder: h })),
       switches: new Set(s.sw), gates: Object.fromEntries(s.gt), chase: s.chase, cp: s.cp, phase: s.phase, phaseTimer: s.phaseTimer, stats: s.stats,
+      sys: s.sys ?? {},
     };
   }
 
@@ -259,15 +269,17 @@ export class GameController {
     const meIdx = st.players.findIndex((p) => p.id === this.myId);
     if (meLatest && meIdx >= 0) {
       const r = this.toRPlayer(meLatest);
-      if (this.local && meLatest.status === 'alive' && latest.s.phase === 'playing') {
+      if (this.local && meLatest.status === 'alive' && !meLatest.busy && latest.s.phase === 'playing') {
         r.x = this.local.x + this.errX; r.y = this.local.y + this.errY; r.vx = this.local.vx; r.vy = this.local.vy;
         r.facing = this.local.facing; r.onGround = this.local.onGround;
-        const serverOnly: PlayerAnim[] = ['lever', 'hurt', 'carry', 'down', 'cheer'];
+        const serverOnly: PlayerAnim[] = ['lever', 'hurt', 'carry', 'down', 'cheer', 'hack', 'crouch'];
         if (!serverOnly.includes(meLatest.anim)) {
           r.anim = this.local.climbing ? 'climb' : !this.local.onGround ? (this.local.vy < 0 ? 'jump' : 'fall')
             : Math.abs(this.local.vx) > 200 ? 'run' : Math.abs(this.local.vx) > 15 ? 'walk' : 'idle';
         }
       }
+      // occupé (conduit, piratage) : position interpolée du serveur, plus fluide que le dernier snapshot brut
+      if (meLatest.busy) { r.x = st.players[meIdx].x; r.y = st.players[meIdx].y; }
       st.players[meIdx] = r;
     }
     return st;

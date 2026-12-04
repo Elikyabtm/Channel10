@@ -1,14 +1,15 @@
 # CHANNEL 10
 
 Jeu de plateforme 2D cartoon, **en solo ou en coopération en ligne de 2 à 4 joueurs**. L'interface reprend les codes d'une plateforme de streaming ; chaque épisode est une chaîne.
-Épisode 1 jouable : **Winter is Coming** (6 zones). Épisodes 2 à 10 : affichés « à venir », verrouillés.
+Épisodes jouables : **1. Winter is Coming** et **2. Bella Ciao** (6 zones chacun). L'épisode N s'ouvre quand l'épisode N-1 est terminé (vérifié par le serveur). Épisodes 3 à 10 : affichés « à venir ». Chaque épisode a ses propres mécaniques ; voir [documentation/GAME_DESIGN.md](documentation/GAME_DESIGN.md).
 
 ## Architecture
 
 ```
 apps/web        Next.js 15.5 + React 19 + Phaser 3 (client uniquement, ssr:false) — déployable sur Vercel
 apps/server     Node + Colyseus 0.16 — serveur temps réel AUTORITAIRE (WebSocket persistant, Railway)
-packages/shared Simulation déterministe partagée : physique, règles coop, niveaux, protocole
+packages/shared Simulation déterministe partagée : physique, règles coop, niveaux, protocole,
+                systèmes propres aux épisodes (src/systems : alerte, détection, lasers, piratage…)
 tools/          prepare_assets.py : découpe/nettoyage des assets sources -> apps/web/public/assets
 art/source      Assets originaux (non servis)        art/checks : planches de contrôle visuelles
 tests/e2e       Tests navigateurs réels (Playwright) contre un vrai serveur
@@ -100,13 +101,15 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 | Bouger | Q/D, A/D, ← / → |
 | Sauter | Espace, Z/W, ↑ |
 | Grimper / descendre | Z/W/↑, S/↓ (échelles) ; S + Espace traverse une plateforme |
-| Interagir (levier, caisse, torche, réanimer) | E |
+| Interagir (levier, caisse, torche, terminal, panneau, butin, conduit) | E |
+| Se cacher (épisode 2, derrière un bureau ou une palette) | S/↓ maintenu, immobile |
+| Pirater un terminal (épisode 2) | flèches dans l'ordre affiché ; E ou saut pour abandonner |
 | Coopération (courte échelle) | F |
 | Pause locale (ne fige pas les autres), retour à l'accueil | Échap, P ou bouton « ☰ Menu » en haut à droite |
 
 ### Aperçu développeur
 
-`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 hors ligne via « Entraînement ». Avec `?dev=1`, le menu affiche cette entrée « Entraînement », un outil de développement absent du menu public : il permet de tester sans serveur. Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
+`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 hors ligne via « Entraînement » ; ajouter `&ep=2` pour l'épisode 2. Avec `?dev=1`, le menu affiche cette entrée « Entraînement », un outil de développement absent du menu public : il permet de tester sans serveur. Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
 `?server=wss://hote` force l'URL du serveur temps réel (utilisé par le test de latence).
 
 ## Déploiement
@@ -119,7 +122,8 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 - Start : `npm start -w @channel10/server`
 - Healthcheck Path : `/health` ; Serverless désactivé (les parties WebSocket doivent rester ouvertes)
 - Variables (voir `apps/server/.env.example`) : `PORT=8080` (même port que celui du domaine public), `ALLOWED_ORIGINS=https://votre-app.vercel.app`, `DATA_DIR=/data` avec un **volume** monté sur `/data` pour conserver la progression.
-- Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo","checkpoint"]}` (plus `"accounts"` si les comptes sont configurés). Sans `features`, le serveur déployé est une ancienne version.
+- Contrôle : `GET /health` renvoie `{"ok":true, …, "version":"<commit>", "features":["solo","checkpoint","episodes"], "unlockAll":false}` (plus `"accounts"` si les comptes sont configurés). Sans `"episodes"`, le serveur déployé ne connaît pas encore l'épisode 2 : le redéployer.
+- `UNLOCK_ALL_EPISODES=1` (facultatif, démonstration ou tests) ouvre tous les épisodes jouables sans avoir terminé le précédent. À laisser vide en production.
 
 **Comptes → Supabase** (facultatif ; sans ces variables, tout le monde joue en invité). Guide détaillé, e-mails compris : [documentation/COMPTES.md](documentation/COMPTES.md).
 1. Créer un projet sur supabase.com (offre gratuite).
@@ -137,13 +141,16 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 
 ## Ajouter un épisode
 
-1. Créer `packages/shared/src/levels/epXX/zones.ts` avec des zones décrites par le `ZoneBuilder` (`ground`, `block`, `plat`, `pit`, `add(...)` pour les entités : `crate`, `plate`, `lever`, `gate`, `drawbridge`, `ladder`, `fragileIce`, `spikes`, `torch`, `brazier`, `checkpoint`, `enemy`, `hint`). Les conditions (`on`/`all`/`any`/`not`) relient leviers et plaques aux portes, ponts et échelles.
-2. L'enregistrer dans `packages/shared/src/levels/index.ts` et passer `available: true` dans `EPISODES` (`constants.ts`).
-3. Ajouter ses assets dans `art/source`, déclarer leur découpe dans `tools/prepare_assets.py`, puis lancer `npm run assets`.
-4. Prévoir une variante solo pour chaque obstacle qui exige plusieurs joueurs (conditions sur `SOLO_SWITCH`, texte d'indice `soloHint`).
-5. Écrire le parcours complet dans `packages/shared/test/playthrough.test.ts` : solo, 2, 3 et 4 joueurs.
+Un épisode n'est pas un changement de décor : il réutilise des systèmes existants et en apporte au moins un nouveau. Le plan des épisodes 3 à 10 (systèmes réutilisés, mécaniques nouvelles, hausse de difficulté) est dans `packages/shared/src/levels/roadmap.ts`.
 
-Aucun code serveur ni client spécifique n'est nécessaire : le serveur, le rendu et le HUD lisent les données de niveau.
+1. **Systèmes.** Les mécaniques propres à un épisode sont des modules `EpisodeSystem` (`packages/shared/src/systems/`) branchés sur la simulation par des points d'entrée : `reset`, `checkpointReset` (alarme), `interact` (E), `busyInput` (touches d'un joueur occupé, ex. piratage), `freezes`, `drop`, `step`, `snapshot` (état diffusé aux clients dans `snapshot.sys`). Les règles pures (cônes de vision, lasers, séquences de piratage…) sont dans `systems/rules.ts`, partagées avec le client. Un nouveau système s'inscrit dans `systems/registry.ts`.
+2. **Zones.** `packages/shared/src/levels/epXX/zones.ts`, décrites par le `ZoneBuilder` (`ground`, `block`, `plat`, `pit`, `add(...)` pour les entités). Les conditions (`on`/`all`/`any`/`not`, `$solo`, `$p2`…`$p4` selon l'effectif) relient interrupteurs, terminaux et panneaux aux portes, lasers et échelles.
+3. **Inscription.** `levels/index.ts` : `systems` (liste des systèmes actifs), `art` (préfixe des images de décor, ex. `ep02`), `skin` (tenue des héros), puis `available: true` dans `EPISODES` (`constants.ts`).
+4. **Assets.** `art/source/levels/NN-nom/…` et `art/source/characters/<héros>/epNN/…`, découpe déclarée dans `tools/prepare_assets.py`, puis `npm run assets`. Les tenues apparaissent dans `manifest.json` sous `skins.epNN` ; le client choisit automatiquement la tenue de l'épisode (même héros, vêtements différents) et reprend les poses manquantes à partir des poses existantes.
+5. **Solo.** Chaque obstacle qui exige plusieurs joueurs a une variante solo ; l'épisode doit être terminable seul.
+6. **Tests.** Un test par mécanique nouvelle et un parcours complet en solo, à 2, 3 et 4 joueurs avec de vraies entrées (`test/pilot.ts`), sans alarme ni téléportation.
+
+Le rendu d'un nouveau type d'entité (ex. caméra, laser) s'ajoute dans `apps/web/src/game/PlayScene.ts`, et sa jauge éventuelle dans `GameView.tsx`.
 
 ## Tests et limites
 

@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SOLO_SWITCH,
-  CRATE_SIZE, EPISODES, INTERACT_RANGE, MSG, PLAYER_H, PLAYER_W, REVIVE_RANGE, entitiesOf,
+  ALERT, CRATE_SIZE, EPISODES, INTERACT_RANGE, LOOT_CARRY, MSG, PLAYER_H, PLAYER_W, REVIVE_RANGE, alertTier, entitiesOf, hackTimeLimit, lootType,
   type AvatarId, type LobbyState, type ResultMessage, type ZoneDef,
   PLAYER_MAX_HP,
 } from '@channel10/shared';
+import { sfx } from '@/lib/audio';
 import { GameController, type RPlayer, type RState } from '@/game/controller';
 import type { Manifest } from '@/game/textures';
 import type { NetSession } from '@/lib/net';
@@ -17,7 +18,7 @@ import { OptionsPanel } from './Screens';
 
 type Props =
   | { mode: 'online'; net: NetSession; episode: number; lobby: LobbyState | null; onExit: () => void; /** solo : relancer l'épisode */ onReplay?: () => void }
-  | { mode: 'offline'; avatar: AvatarId; name: string; previewZone?: number; onExit: () => void };
+  | { mode: 'offline'; avatar: AvatarId; name: string; previewZone?: number; previewEpisode?: number; onExit: () => void };
 
 interface Hud { st: RState; me: RPlayer | null; zone: ZoneDef; prompt: string | null; hint: string | null }
 
@@ -37,12 +38,14 @@ export function GameView(props: Props) {
   const [restartKey, setRestartKey] = useState(0);
   const [loadErr, setLoadErr] = useState('');
   const ctrlRef = useRef<GameController | null>(null);
+  /** Instant de la dernière alarme (pour expliquer la reprise au poste radio). */
+  const alarmAt = useRef(0);
 
   const ctrl = useMemo(() => {
     ctrlRef.current?.destroy();
     const c = props.mode === 'online'
       ? new GameController({ mode: 'online', net: props.net, episode: props.episode })
-      : new GameController({ mode: 'offline', avatar: props.avatar, name: props.name, previewZone: props.previewZone });
+      : new GameController({ mode: 'offline', avatar: props.avatar, name: props.name, previewZone: props.previewZone, previewEpisode: props.previewEpisode });
     ctrlRef.current = c;
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,6 +99,12 @@ export function GameView(props: Props) {
     return () => offs.forEach((o) => o());
   }, [props]);
 
+  useEffect(() => {
+    const f = (e: { t: string }) => { if (e.t === 'alarm') alarmAt.current = Date.now(); };
+    ctrl.eventListeners.add(f);
+    return () => { ctrl.eventListeners.delete(f); };
+  }, [ctrl]);
+
   // HUD rafraîchi à 10 Hz depuis l'état rendu
   useEffect(() => {
     let lastZone = -1;
@@ -119,7 +128,7 @@ export function GameView(props: Props) {
   const isHost = isOnline && props.net.isHost;
   const offlineDone = !isOnline && hud?.st.phase === 'victory';
   const settings = getSettings();
-  const epTitle = isOnline ? EPISODES.find((e) => e.number === props.episode)?.title : 'Entraînement';
+  const epTitle = isOnline || props.previewZone !== undefined ? EPISODES.find((e) => e.number === ctrl.episode.number)?.title : 'Entraînement';
 
   return (
     <div className="game-root">
@@ -137,10 +146,13 @@ export function GameView(props: Props) {
 
       {ready && hud && (
         <div className="hud">
-          {hud.me && <MeHud me={hud.me} cold={hud.zone.cold} />}
+          {hud.me && <MeHud me={hud.me} cold={hud.zone.cold} skin={ctrl.episode.skin} zone={hud.zone} />}
           <div className="mates">
-            {hud.st.players.filter((p) => !p.isMe).map((p) => <MateHud key={p.id} p={p} />)}
+            {hud.st.players.filter((p) => !p.isMe).map((p) => <MateHud key={p.id} p={p} skin={ctrl.episode.skin} />)}
           </div>
+          {hud.st.sys.alert !== undefined && <AlertGauge st={hud.st} />}
+          {hud.st.sys.loot !== undefined && <LootChip st={hud.st} />}
+          <HackOverlay ctrl={ctrl} solo={solo} />
           <div className="hud-right">
             <span className="chip">{epTitle} · {hud.zone.name}</span>
             {hud.zone.cold && <span className="chip" title="Zone glaciale">❄️ Froid</span>}
@@ -155,7 +167,9 @@ export function GameView(props: Props) {
               <div className="z3">{zoneCard.zone.objective}</div>
             </div>
           )}
-          {hud.st.phase === 'wipe' && <div className="banner">Équipe éliminée — reprise de la zone…</div>}
+          {hud.st.phase === 'wipe' && (
+            <div className="banner">{Date.now() - alarmAt.current < 6000 ? 'Repérés ! Retour au poste radio…' : 'Équipe éliminée — reprise de la zone…'}</div>
+          )}
           {hud.st.phase === 'transition' && <div className="banner">Zone suivante…</div>}
           {hud.st.phase === 'playing' && hud.me?.status === 'down' && <div className="banner" style={{ fontSize: 28 }}>À terre ! Un coéquipier peut vous relever (F) · {Math.ceil(hud.me.statusTimer / 60)} s</div>}
           {hud.st.phase === 'playing' && hud.me?.status === 'dead' && <div className="banner" style={{ fontSize: 28 }}>Retour au checkpoint dans {Math.ceil(hud.me.statusTimer / 60)} s…</div>}
@@ -224,12 +238,15 @@ export function GameView(props: Props) {
 
 function fmtTime(s: number) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
-function MeHud({ me, cold }: { me: RPlayer; cold: boolean }) {
+function MeHud({ me, cold, skin, zone }: { me: RPlayer; cold: boolean; skin?: string; zone: ZoneDef }) {
+  const loot = me.carrying?.startsWith('loot:') ? lootType(zone, me.carrying.slice(5)) : null;
   return (
     <div className="hud-me" style={{ ['--c' as string]: avatarColor(me.avatar) }}>
-      <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(me.avatar)})` }} />
+      <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(me.avatar, skin)})` }} />
       <div>
         <Hearts hp={me.hp} />
+        {me.hidden && !me.busy && <div className="warmth-label">🫥 Caché</div>}
+        {loot && <div className="warmth-label">💰 {LOOT_CARRY[loot].label} · vous êtes ralenti</div>}
         {cold && (
           <>
             <div className="warmth" aria-label={`Chaleur ${Math.round(me.warmth)} %`}><i style={{ width: `${me.warmth}%` }} /></div>
@@ -258,13 +275,71 @@ function Hearts({ hp, small = false }: { hp: number; small?: boolean }) {
   );
 }
 
-function MateHud({ p }: { p: RPlayer }) {
+function MateHud({ p, skin }: { p: RPlayer; skin?: string }) {
   const st = p.status === 'down' ? 'À TERRE — F pour relever' : p.status === 'dead' ? 'au checkpoint…' : p.status === 'away' ? 'déconnecté…' : null;
   return (
     <div className="mate" style={{ ['--c' as string]: avatarColor(p.avatar) }}>
-      <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(p.avatar)})` }} />
+      <div className="avatar-bubble" style={{ backgroundImage: `url(${portrait(p.avatar, skin)})` }} />
       <span>{p.name}</span>
       {st ? <span className="st bad">{st}</span> : <Hearts hp={p.hp} small />}
+    </div>
+  );
+}
+
+/** Jauge d'alerte de l'épisode 2 : paliers (gardes plus rapides, caméras plus vives), puis alarme. */
+function AlertGauge({ st }: { st: RState }) {
+  const a = st.sys.alert as { lv: number; alarm: number };
+  const tier = alertTier(a.lv);
+  const label = a.alarm ? 'ALARME' : tier === 2 ? 'Alerte rouge' : tier === 1 ? 'Méfiance' : 'Discret';
+  return (
+    <div className={`alert-gauge t${a.alarm ? 3 : tier}`} role="meter" aria-label={`Alerte ${a.lv} %`} aria-valuenow={a.lv} aria-valuemin={0} aria-valuemax={100}>
+      <span className="alert-label">🚨 {label}</span>
+      <div className="alert-bar">
+        <i style={{ width: `${Math.min(100, a.lv)}%` }} />
+        <b style={{ left: `${ALERT.tier1}%` }} /><b style={{ left: `${ALERT.tier2}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function LootChip({ st }: { st: RState }) {
+  const l = st.sys.loot as { dep: [string, number, number][] };
+  if (!l.dep.length) return null;
+  const [, count, need] = l.dep[0];
+  return <div className="loot-chip">💰 Butin déposé : <b>{Math.min(count, need)} / {need}</b>{count >= need ? ' ✓' : ''}</div>;
+}
+
+const LOOT_NAME: Record<string, string> = { cash: 'la liasse', bag: 'le sac de butin', gold: "le lingot d'or" };
+const ARROW: Record<string, string> = { U: '↑', D: '↓', L: '←', R: '→' };
+
+/** Mini-jeu de piratage : séquence de flèches à taper (état lu dans la simulation, rafraîchi à 30 Hz). */
+function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
+  const [run, setRun] = useState<{ seq: string; progress: number; timer: number } | null>(null);
+  const last = useRef<{ seq: string; progress: number } | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const st = ctrl.lastRenderState;
+      const h = st?.sys.hacking as { runs: [string, string, string, number, number][] } | undefined;
+      const r = h?.runs.find((x) => x[0] === ctrl.myId);
+      const next = r ? { seq: r[2], progress: r[3], timer: r[4] } : null;
+      const prev = last.current;
+      if (next && prev && next.seq === prev.seq && next.progress > prev.progress) sfx.key();
+      last.current = next;
+      setRun(next);
+    }, 33);
+    return () => clearInterval(t);
+  }, [ctrl]);
+  if (!run) return null;
+  const limit = hackTimeLimit(run.seq.length, solo);
+  const frac = Math.max(0, Math.min(1, run.timer / limit));
+  return (
+    <div className="hack" role="dialog" aria-label="Piratage du terminal">
+      <div className="hack-title">Piratage en cours…</div>
+      <div className="hack-seq">
+        {run.seq.split('').map((k, i) => <span key={i} className={i < run.progress ? 'done' : i === run.progress ? 'cur' : ''}>{ARROW[k]}</span>)}
+      </div>
+      <div className="hack-timer"><i style={{ width: `${frac * 100}%` }} className={frac < 0.3 ? 'low' : ''} /></div>
+      <div className="hack-help">Tapez les flèches dans l&apos;ordre · une erreur fait monter l&apos;alerte · <span className="kbd">E</span> abandonner</div>
     </div>
   );
 }
@@ -285,6 +360,24 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
     return br ? `${K('E')} allumer le brasero` : `${K('E')} poser la torche`;
   }
   if (me.carrying?.startsWith('crate:')) return `${K('E')} poser la caisse`;
+  // épisode 2 : infiltration
+  if (me.busy) return null; // piratage (fenêtre dédiée) ou conduit
+  if (me.carrying?.startsWith('loot:')) {
+    const t = lootType(z, me.carrying.slice(5));
+    const vent = entitiesOf(z, 'vent').some((v) => near(v.x, v.y - 40, 60));
+    return vent ? 'Trop chargé pour le conduit : posez le butin' : `${K('E')} lâcher ${t ? LOOT_NAME[t] : 'le butin'} · portez-le jusqu'au dépôt`;
+  }
+  const term = entitiesOf(z, 'terminal').find((t) => !st.switches.has(t.id) && near(t.x, t.y - 40, 64));
+  if (term) return `${K('E')} pirater le terminal`;
+  const panel = entitiesOf(z, 'panel').find((pn) => !st.switches.has(pn.group) && !st.switches.has(pn.id) && near(pn.x, pn.y - 40, 64));
+  if (panel) return `${K('E')} activer le panneau · tous en même temps !`;
+  const lootIt = (st.sys.loot as { it: [string, number, number, string, number][] } | undefined)?.it
+    .find(([, x, y, h, d]) => !h && !d && near(x + 22, y + 18, 64));
+  if (lootIt) { const t = lootType(z, lootIt[0]); return `${K('E')} ramasser ${t ? LOOT_NAME[t] : 'le butin'}`; }
+  const vent = entitiesOf(z, 'vent').find((v) => near(v.x, v.y - 40, 60));
+  if (vent) return `${K('E')} se glisser dans le conduit`;
+  const hide = entitiesOf(z, 'hide').find((h) => cx > h.x && cx < h.x + h.w && Math.abs(me.y + PLAYER_H - h.y) < 10);
+  if (hide) return me.hidden ? 'Caché : restez immobile' : `${K('S')} / ${K('↓')} s'accroupir pour se cacher`;
   const lever = entitiesOf(z, 'lever').find((l) => !st.switches.has(l.id) && near(l.x, l.y - 30));
   if (lever) return `${K('E')} actionner le levier`;
   const torch = st.torches.find((t) => !t.holder && near(t.x, t.y - 30, 80));

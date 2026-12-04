@@ -63,7 +63,7 @@ const state = (p) => p.page.evaluate(() => {
   return { me: c.myId, zone: st.zone, phase: st.phase, corrections: c.correctionCount, players: st.players.map((x) => ({ id: x.id, x: x.x, y: x.y, status: x.status, name: x.name })) };
 });
 
-async function setupGame(browser, n, latency = 0) {
+async function setupGame(browser, n, latency = 0, episode = 1) {
   const players = [];
   const host = await newPlayer(browser, 'Hôte', latency);
   players.push(host);
@@ -80,6 +80,11 @@ async function setupGame(browser, n, latency = 0) {
   }
   try {
     await until(async () => (await host.page.locator('.card:not(.empty)').count()) === n, 10000, 'cartes joueurs');
+    if (episode === 2) {
+      // l'hôte choisit l'épisode dans le salon ; tout le monde voit le changement
+      await host.page.getByRole('radio', { name: /Bella Ciao/ }).click();
+      for (const p of players) await p.page.getByText('Épisode 02 · Bella Ciao').waitFor({ timeout: 8000 });
+    }
     for (const p of players) await p.page.getByRole('button', { name: 'Prêt !' }).click();
     const start = host.page.getByRole('button', { name: 'Lancer la partie' });
     await until(() => start.isEnabled({ timeout: 2000 }).catch(() => false), 10000, 'bouton lancer actif');
@@ -361,7 +366,13 @@ await test('accueil : les carrousels défilent (flèches, trackpad) et la fenêt
       const box = await track.boundingBox();
       await page.mouse.move(box.x + 150, box.y + 80); await page.mouse.wheel(400, 0);
       await until(async () => (await left()) > 100, 3000, 'défilement au trackpad / au doigt');
+      // épisode 2 : jouable si l'épisode 1 est terminé (ou serveur « tous ouverts »), sinon verrouillé
+      const unlockAll = (await (await fetch(new URL('/health', SERVER))).json()).unlockAll;
       await page.getByRole('button', { name: /Épisode 2 : Bella Ciao/ }).click();
+      await page.getByRole('dialog').getByText(unlockAll ? 'Jouer en solo' : /Terminez l.épisode 1/).first().waitFor({ timeout: 3000 });
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
+      await page.getByRole('button', { name: /Épisode 3 :/ }).click();
       await page.getByRole('dialog').getByText('Bientôt disponible').waitFor({ timeout: 3000 });
       await page.keyboard.press('Escape');
       await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
@@ -384,6 +395,100 @@ await test('entraînement hors ligne (outil de développement ?dev=1)', async ()
   await page.getByRole('dialog', { name: 'Pause' }).waitFor();
   await page.screenshot({ path: `${SHOTS}/pause.png` });
   await ctx.close();
+});
+
+/* ------------------------------------------------------------------ épisode 2 : Bella Ciao */
+const ARROWS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
+/** Clé de texture affichée pour le joueur local (tenue d'épisode : « aya@ep02:… »). */
+const myTexture = (page) => page.evaluate(() => {
+  const { ctrl, game } = window.__c10; const v = game.scene.getScene('play').players.get(ctrl.myId);
+  return v?.sprite.texture.key ?? '';
+});
+
+await test('épisode 2 (aperçu ?dev=1) : tenue Bella Ciao, cachette, piratage d\'un terminal au clavier', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  try {
+    await page.goto(`${BASE}/?dev=1&ep=2&zone=0`);
+    await nav(page, 'Entraînement').click({ timeout: 15000 });
+    await page.getByRole('menuitem', { name: /Commencer/ }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, 'aperçu chargé');
+    assert(await page.evaluate(() => window.__c10.ctrl.episode.number) === 2, 'épisode 2 chargé');
+    await until(async () => (await myTexture(page)).includes('@ep02'), 5000, 'tenue de l\'épisode 2 affichée');
+    await page.locator('.alert-gauge').waitFor({ timeout: 5000 });
+    // aperçu hors ligne : on place le personnage (outil de test, la simulation reste celle du jeu)
+    const place = (x) => page.evaluate((x) => { const pl = window.__c10.ctrl.world.players.get('me'); pl.x = x; pl.y = 800; pl.vx = 0; pl.vy = 0; }, x);
+    // cachette : accroupi derrière la palette = invisible
+    await place(1700);
+    await sleep(400);
+    await page.keyboard.down('ArrowDown');
+    await until(() => page.evaluate(() => window.__c10.ctrl.lastRenderState.players[0].hidden), 3000, 'caché derrière la palette');
+    await page.getByText('Caché : restez immobile').waitFor({ timeout: 2000 });
+    await page.keyboard.up('ArrowDown');
+    // terminal : E ouvre le mini-jeu, les flèches tapées dans l'ordre le piratent
+    await place(2944);
+    await sleep(400);
+    await page.getByText('pirater le terminal').waitFor({ timeout: 3000 });
+    await page.keyboard.press('KeyE');
+    await page.locator('.hack').waitFor({ timeout: 3000 });
+    const seq = await page.evaluate(() => window.__c10.ctrl.lastRenderState.sys.hacking.runs[0][2]);
+    for (const k of seq) { await hold(page, ARROWS[k], 60); await sleep(60); }
+    await until(() => page.evaluate(() => window.__c10.ctrl.lastRenderState.switches.has('t1')), 3000, 'terminal piraté');
+    await page.locator('.hack').waitFor({ state: 'detached', timeout: 3000 });
+    await page.screenshot({ path: `${SHOTS}/ep02-hacked.png` });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
+await test('épisode 2 en solo en ligne : choix de l\'épisode, tenues, HUD d\'alerte', async () => {
+  const health = await (await fetch(new URL('/health', SERVER))).json();
+  if (!health.unlockAll) { console.log('   (serveur sans UNLOCK_ALL_EPISODES=1 : l\'épisode 2 exige d\'avoir fini le 1)'); return SKIP; }
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  try {
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Jouer en solo' }).first().click({ timeout: 15000 });
+    await page.getByRole('radio', { name: /Bella Ciao/ }).click();
+    // portraits des héros dans leur tenue de l'épisode 2
+    await until(async () => (await page.locator('.profile-pic img').first().getAttribute('src'))?.includes('/ep02/'), 3000, 'portraits en tenue');
+    await page.getByLabel('Pseudo').fill('Braqueuse');
+    await page.getByRole('radio', { name: 'Léa' }).click();
+    await page.getByRole('button', { name: 'Jouer' }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, 'partie chargée');
+    assert(await page.evaluate(() => window.__c10.ctrl.episode.number) === 2, 'le serveur a lancé l\'épisode 2');
+    await until(async () => (await myTexture(page)).startsWith('lea@ep02'), 5000, 'Léa en tenue Bella Ciao');
+    await page.locator('.alert-gauge').waitFor({ timeout: 5000 });
+    const x0 = (await state(p)).players[0].x;
+    await hold(page, 'KeyD', 600);
+    await until(async () => (await state(p)).players[0].x > x0 + 80, 5000, 'déplacement confirmé par le serveur');
+    await page.screenshot({ path: `${SHOTS}/ep02-solo.png` });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
+await test('épisode 2 à 2 clients : l\'hôte choisit Bella Ciao, tenues et alerte partagées', async () => {
+  const health = await (await fetch(new URL('/health', SERVER))).json();
+  if (!health.unlockAll) { console.log('   (serveur sans UNLOCK_ALL_EPISODES=1)'); return SKIP; }
+  const { players } = await setupGame(browser, 2, 0, 2);
+  try {
+    for (const pl of players) {
+      assert(await pl.page.evaluate(() => window.__c10.ctrl.episode.number) === 2, `épisode 2 chez ${pl.name}`);
+      await until(async () => (await myTexture(pl.page)).includes('@ep02'), 5000, `tenue chez ${pl.name}`);
+      await pl.page.locator('.alert-gauge').waitFor({ timeout: 5000 });
+    }
+    const me = (await state(players[0])).me;
+    const before = (await state(players[1])).players.find((x) => x.id === me).x;
+    await hold(players[0].page, 'KeyD', 700);
+    await until(async () => (await state(players[1])).players.find((x) => x.id === me).x > before + 80, 5000, 'déplacement vu par l\'autre client');
+    await players[1].page.screenshot({ path: `${SHOTS}/ep02-2p.png` });
+    for (const pl of players) assert(pl.errors.length === 0, `erreurs console chez ${pl.name}: ${pl.errors.join(' | ')}`);
+  } finally { await teardown(players); }
 });
 
 await browser.close();

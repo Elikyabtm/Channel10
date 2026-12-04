@@ -24,7 +24,10 @@ const EXTRA: Record<number, Omit<CatalogEntry, keyof EpisodeInfo>> = {
     synopsis: 'Aspirés par la télévision, les quatre amis se réveillent dans un royaume pris par les glaces. Torches, braseros, pont-levis et lac gelé : il faudra s\'entraider pour atteindre le Mur avant le Roi de glace.',
     tags: ['Aventure', 'Froid', 'Coopération'], colors: ['#1d3b6b', '#9fc6ff'], glyph: '❄️', still: '/assets/ep01/backgrounds/06-wall.jpg',
   },
-  2: { synopsis: 'Un braquage impossible dans une imprimerie de billets. Lasers, caméras et coffre-fort géant : chacun a son rôle dans le plan.', tags: ['Braquage', 'Infiltration'], colors: ['#5a0d12', '#e0443e'], glyph: '💰' },
+  2: {
+    synopsis: 'Un braquage impossible dans une banque-imprimerie. Caméras, gardes et chiens, lasers, terminaux à pirater et panneaux à couper ensemble : entrez sans déclencher l\'alarme, emportez le butin, puis fuyez par le tunnel avant la police.',
+    tags: ['Braquage', 'Infiltration', 'Coopération'], colors: ['#5a0d12', '#e0443e'], glyph: '💰', still: '/assets/ep02/backgrounds/02-05-coffre.jpg',
+  },
   3: { synopsis: 'Enfermés dans une prison de haute sécurité, les héros préparent l\'évasion : diversions, cachettes et tunnel secret.', tags: ['Évasion', 'Discrétion'], colors: ['#2b3440', '#c9a35c'], glyph: '🔦' },
   4: { synopsis: 'Une petite ville tranquille cache un monde à l\'envers. Passez d\'une dimension à l\'autre pour retrouver le chemin.', tags: ['Mystère', 'Dimensions'], colors: ['#2a0b2e', '#ff3b3b'], glyph: '🚲' },
   5: { synopsis: 'Des jeux d\'enfants devenus géants et dangereux. Mémoire, timing et sang-froid sont les seules règles.', tags: ['Épreuves', 'Timing'], colors: ['#0f4d47', '#ff4f8b'], glyph: '🎲' },

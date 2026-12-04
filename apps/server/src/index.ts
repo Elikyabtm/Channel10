@@ -2,7 +2,7 @@ import http from 'node:http';
 import { Server, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { isProfileId, isRoomCode } from '@channel10/shared';
-import { GameRoom } from './rooms/GameRoom';
+import { GameRoom, UNLOCK_ALL } from './rooms/GameRoom';
 import { progress } from './progress';
 import { accountKey, accountsEnabled, bearer, verifyAccessToken } from './auth';
 
@@ -41,7 +41,9 @@ async function routes(req: http.IncomingMessage, res: http.ServerResponse): Prom
       rooms: (await matchMaker.query({})).length,
       // version déployée (commit fourni par Railway) et fonctions gérées : diagnostic d'un serveur pas à jour
       version: (process.env.RAILWAY_GIT_COMMIT_SHA ?? 'local').slice(0, 7),
-      features: accountsEnabled() ? ['solo', 'checkpoint', 'accounts'] : ['solo', 'checkpoint'],
+      features: ['solo', 'checkpoint', 'episodes', ...(accountsEnabled() ? ['accounts'] : [])],
+      // tous les épisodes ouverts (démonstration, tests) : l'interface ne les affiche plus verrouillés
+      unlockAll: UNLOCK_ALL,
     }));
     return true;
   }

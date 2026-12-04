@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { AVATARS, EPISODES, MSG, type AvatarId, type LobbyState } from '@channel10/shared';
+import { AVATARS, EPISODES, MSG, getEpisode, type AvatarId, type LobbyState } from '@channel10/shared';
 import { AvatarCard, portrait } from './AvatarCard';
 import { Logo } from './Logo';
 import { VMenu } from './MainMenu';
 import type { NetSession } from '@/lib/net';
-import { fetchProgress, getName, getSettings, saveSettings, setName, type ServerProgress, type Settings } from '@/lib/profile';
+import { fetchProgress, getName, getSettings, isUnlocked, saveSettings, setName, type ServerProgress, type Settings } from '@/lib/profile';
+import { CATALOG, artBackground } from '@/lib/catalog';
+import { useProgress } from './Home';
 import { sfx } from '@/lib/audio';
 import { authEnabled, requestPasswordReset, setNewPassword, signIn, signOut, signUp, useAccount, useRecovery } from '@/lib/auth';
 
@@ -48,9 +50,39 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
   );
 }
 
+/* -------------------------------------------------------------- Choix de l'épisode */
+/** Épisodes jouables ; ceux dont l'épisode précédent n'est pas terminé sont verrouillés. */
+export function EpisodePicker({ value, onChange, prog, disabled = false }: {
+  value: number; onChange: (n: number) => void; prog: ServerProgress | null; disabled?: boolean;
+}) {
+  return (
+    <div className="ep-picker" role="radiogroup" aria-label="Épisode">
+      {CATALOG.filter((e) => e.available).map((e) => {
+        const ok = isUnlocked(prog, e.number);
+        return (
+          <button key={e.number} role="radio" aria-checked={value === e.number} className={`ep-pick${value === e.number ? ' on' : ''}${ok ? '' : ' locked'}`}
+            disabled={disabled || !ok} onClick={() => { sfx.click(); onChange(e.number); }} style={{ backgroundImage: artBackground(e, 'vignette') }}
+            title={ok ? e.title : `Terminez l'épisode ${e.number - 1} pour débloquer ${e.title}`}>
+            <span className="ep-pick-num">Épisode {String(e.number).padStart(2, '0')}</span>
+            <span className="ep-pick-title">{e.title}</span>
+            {!ok && <span className="ep-pick-lock">🔒 Terminez l&apos;épisode {e.number - 1}</span>}
+            {prog?.fragments.includes(e.number) && <span className="ep-pick-done" aria-label="Terminé">✓</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------- Solo : « Qui joue ? » */
 /** Solo : choix du héros façon profils de streaming, pseudo, puis la partie démarre directement. */
-export function SoloScreen({ start, back }: { start: (name: string, avatar: AvatarId) => Promise<void>; back: () => void }) {
+export function SoloScreen({ start, back, episode, setEpisode }: {
+  start: (name: string, avatar: AvatarId, episode: number) => Promise<void>; back: () => void; episode: number; setEpisode: (n: number) => void;
+}) {
+  const prog = useProgress();
+  // épisode verrouillé (lien direct, progression perdue) : on revient au premier
+  useEffect(() => { if (prog && !isUnlocked(prog, episode)) setEpisode(1); }, [prog, episode, setEpisode]);
+  const skin = getEpisode(episode)?.skin;
   const [name, setN] = useState('');
   const [a, setA] = useState<AvatarId>('aya');
   const [busy, setBusy] = useState(false);
@@ -59,19 +91,20 @@ export function SoloScreen({ start, back }: { start: (name: string, avatar: Avat
   const go = async () => {
     if (!name.trim()) { setErr('Choisissez un pseudo.'); return; }
     setBusy(true); setErr('');
-    try { await start(name.trim(), a); }
+    try { await start(name.trim(), a, episode); }
     catch (e) { setErr(String((e as Error)?.message ?? e)); setBusy(false); }
   };
   return (
     <div className="who-plays">
       <h1 className="who-title">Qui joue ?</h1>
+      <EpisodePicker value={episode} onChange={setEpisode} prog={prog} disabled={busy} />
       <div className="profiles" role="radiogroup" aria-label="Personnage">
         {AVATARS.map((x) => (
           <button key={x.id} className={`profile${a === x.id ? ' on' : ''}`} role="radio" aria-checked={a === x.id}
             style={{ ['--c' as string]: x.color }} onClick={() => { sfx.click(); setA(x.id); }}>
             <span className="profile-pic">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={portrait(x.id)} alt="" />
+              <img src={portrait(x.id, skin)} alt="" />
             </span>
             <span className="profile-name">{x.name}</span>
           </button>
@@ -109,6 +142,8 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
     : lobby.players.length >= lobby.minPlayers && lobby.players.every((p) => p.ready && p.connected);
   const slots = (solo ? [0] : [0, 1, 2, 3]).map((s) => lobby.players.find((p) => p.slot === s));
   const ep = EPISODES.find((e) => e.number === lobby.episode);
+  const skin = getEpisode(lobby.episode)?.skin;
+  const prog = useProgress();
   return (
     <>
       <div className="lobby-head">
@@ -123,9 +158,13 @@ export function LobbyScreen({ net, lobby, leave }: { net: NetSession; lobby: Lob
           </button>
         </div>}
       </div>
+      {isHost && !solo && (
+        <EpisodePicker value={lobby.episode} prog={prog}
+          onChange={(n) => net.send(MSG.episode, n)} />
+      )}
       <div className="cards">
         {slots.map((p, s) => p
-          ? <AvatarCard key={s} slot={s} avatar={p.avatar} name={p.name} me={p.id === net.sessionId} host={!solo && p.id === lobby.hostId}
+          ? <AvatarCard key={s} slot={s} avatar={p.avatar} skin={skin} name={p.name} me={p.id === net.sessionId} host={!solo && p.id === lobby.hostId}
               ready={p.ready} state={!p.connected ? 'reconnexion…' : solo ? 'en solo' : p.ready ? 'Prêt !' : 'pas prêt'} locked={p.ready}
               onPrev={p.id === net.sessionId ? () => cycle(-1) : undefined} onNext={p.id === net.sessionId ? () => cycle(1) : undefined} />
           : <AvatarCard key={s} slot={s} avatar={null} empty />)}

@@ -51,4 +51,14 @@ export const sfx = {
   click: () => tone(880, 0.04, 'square', 0.05),
   chase: () => tone(110, 0.8, 'sawtooth', 0.12, -40),
   freeze: () => tone(1200, 0.2, 'sine', 0.06, -600),
+  // épisode 2 (infiltration)
+  spotted: () => { tone(880, 0.09, 'square', 0.08); setTimeout(() => tone(1175, 0.12, 'square', 0.08), 90); },
+  alarm: () => { for (let i = 0; i < 4; i++) setTimeout(() => tone(i % 2 ? 660 : 880, 0.22, 'sawtooth', 0.1), i * 230); },
+  key: () => tone(1320, 0.04, 'square', 0.05),
+  error: () => tone(160, 0.22, 'sawtooth', 0.1, -60),
+  hacked: () => { [659, 988, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.1, 'square', 0.07), i * 60)); },
+  laser: () => tone(1800, 0.2, 'sawtooth', 0.08, -1400),
+  vent: () => noise(0.25, 0.08, 600),
+  bark: () => { tone(260, 0.07, 'square', 0.1, -80); setTimeout(() => tone(240, 0.08, 'square', 0.1, -90), 120); },
+  deposit: () => { tone(988, 0.06, 'triangle', 0.1); setTimeout(() => tone(1319, 0.12, 'triangle', 0.1), 70); },
 };

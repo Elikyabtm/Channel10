@@ -1,13 +1,15 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   AVATARS, BTN, CODE_ALPHABET, DT, EPISODES, INPUT_BATCH, MAX_INPUT_QUEUE, MAX_PLAYERS, MSG, RECONNECT_GRACE_S, SNAPSHOT_EVERY,
-  World, getEpisode, isAvatar, isProfileId, parseInputMessage, sanitizeName,
+  World, episodeUnlocked, getEpisode, isAvatar, isProfileId, parseInputMessage, sanitizeName,
   type AvatarId, type JoinOptions, type LobbyPlayer, type LobbyState, type ResultMessage,
 } from '@channel10/shared';
 import { progress } from '../progress';
 import { accountKey, verifyAccessToken, type Account } from '../auth';
 
 export const activeCodes = new Set<string>();
+/** Tous les épisodes ouverts sans avoir terminé le précédent (tests, démonstration). */
+export const UNLOCK_ALL = process.env.UNLOCK_ALL_EPISODES === '1';
 export const MIN_PLAYERS_ENV = Math.max(1, Math.min(MAX_PLAYERS, Number(process.env.MIN_PLAYERS ?? 2)));
 
 function makeCode() {
@@ -188,6 +190,13 @@ export class GameRoom extends Room {
     if (c.sessionId !== this.hostId || this.phase !== 'lobby' || !Number.isInteger(n)) return;
     const info = EPISODES.find((e) => e.number === n);
     if (!info?.available || !getEpisode(n as number)) { c.send(MSG.error, 'Épisode à venir'); return; }
+    // progression : l'épisode N s'ouvre quand l'hôte a terminé l'épisode N-1
+    const host = this.members.get(c.sessionId)!;
+    const key = host.account ? accountKey(host.account) : host.profileId;
+    const fragments = key ? progress.get(key).fragments : [];
+    if (!UNLOCK_ALL && !episodeUnlocked(n as number, fragments)) {
+      c.send(MSG.error, `Terminez d'abord l'épisode ${(n as number) - 1} pour débloquer celui-ci.`); return;
+    }
     this.episodeNumber = n as number;
     this.broadcastLobby();
   }

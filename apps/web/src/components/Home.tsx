@@ -2,11 +2,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AVATARS, getEpisode } from '@channel10/shared';
 import { CATALOG, artBackground, type CatalogEntry } from '@/lib/catalog';
-import { fetchProgress, type ServerProgress } from '@/lib/profile';
+import { fetchProgress, isUnlocked, type ServerProgress } from '@/lib/profile';
 import { portrait } from './AvatarCard';
 import { sfx } from '@/lib/audio';
 
 const HERO_ROLES: Record<string, string> = { aya: 'La meneuse', nail: 'Le casse-cou', lea: 'La stratège', tom: 'Le bricoleur' };
+/** URL d'un fond de zone à partir de sa clé (« ep02:backgrounds:02-01-entree »). */
+const bgUrl = (key: string) => { const [ep, group, name] = key.split(':'); return `/assets/${ep}/${group}/${name}.jpg`; };
 const fmtTime = (s: number) => `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 
 export function useProgress() {
@@ -47,7 +49,8 @@ function Meta({ e, prog }: { e: CatalogEntry; prog: ServerProgress | null }) {
   return (
     <div className="meta">
       {rec ? <span className="meta-stars" aria-label={`${rec.stars} étoiles sur 3`}>{'★'.repeat(rec.stars)}<span className="off">{'★'.repeat(3 - rec.stars)}</span></span>
-        : e.available ? <span className="meta-new">Nouveau</span> : <span className="meta-soon">Bientôt</span>}
+        : !e.available ? <span className="meta-soon">Bientôt</span>
+        : isUnlocked(prog, e.number) ? <span className="meta-new">Nouveau</span> : <span className="meta-soon">🔒 Verrouillé</span>}
       <span>Épisode {e.number}</span>
       {e.available && <span>6 zones</span>}
       <span className="meta-box">Solo · 2 à 4 joueurs</span>
@@ -58,8 +61,9 @@ function Meta({ e, prog }: { e: CatalogEntry; prog: ServerProgress | null }) {
 
 /** Fenêtre « Plus d'infos » d'un épisode : visuel, boutons, résumé et liste des zones. */
 export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
-  e: CatalogEntry; prog: ServerProgress | null; onClose: () => void; onSolo: () => void; onMulti: () => void;
+  e: CatalogEntry; prog: ServerProgress | null; onClose: () => void; onSolo: (n: number) => void; onMulti: (n: number) => void;
 }) {
+  const unlocked = isUnlocked(prog, e.number);
   const zones = useMemo(() => getEpisode(e.number)?.zones ?? [], [e.number]);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -78,12 +82,13 @@ export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
           <div className="ep-modal-head">
             <h2 id="ep-modal-title" className="ep-title">{e.title}</h2>
             <div className="hero-actions">
-              {e.available ? (
+              {e.available && unlocked ? (
                 <>
-                  <button className="cta play" onClick={onSolo}><span aria-hidden="true">▶</span> Jouer en solo</button>
-                  <button className="cta ghost" onClick={onMulti}>Jouer à plusieurs</button>
+                  <button className="cta play" onClick={() => onSolo(e.number)}><span aria-hidden="true">▶</span> Jouer en solo</button>
+                  <button className="cta ghost" onClick={() => onMulti(e.number)}>Jouer à plusieurs</button>
                 </>
-              ) : <span className="cta disabled" aria-disabled="true">Bientôt disponible</span>}
+              ) : e.available ? <span className="cta disabled" aria-disabled="true">🔒 Terminez l&apos;épisode {e.number - 1} pour débloquer</span>
+                : <span className="cta disabled" aria-disabled="true">Bientôt disponible</span>}
             </div>
           </div>
         </div>
@@ -106,7 +111,7 @@ export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
                 {zones.map((z, i) => (
                   <li key={z.id} className="ep-zone">
                     <span className="ep-zone-num">{i + 1}</span>
-                    <span className="ep-zone-thumb" style={{ backgroundImage: `url(/assets/${z.background.split(':').slice(0, 2).join('/')}/${z.background.split(':')[2]}.jpg)` }} />
+                    <span className="ep-zone-thumb" style={{ backgroundImage: `url(${bgUrl(z.background)})` }} />
                     <span className="ep-zone-text"><strong>{z.name}</strong><span className="muted">{z.subtitle.replace(/^Zone \d+ · /, '')}</span><span>{z.objective}</span></span>
                   </li>
                 ))}
@@ -120,11 +125,14 @@ export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
 }
 
 /** Accueil : grande bannière de l'épisode mis en avant, puis rangées. */
-export function Home({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => void }) {
+export function Home({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti: (n: number) => void }) {
   const prog = useProgress();
   const [open, setOpen] = useState<CatalogEntry | null>(null);
-  const featured = CATALOG[0]!;
-  const zones = useMemo(() => getEpisode(1)?.zones ?? [], []);
+  // à la une : le prochain épisode à jouer (jouable, débloqué, pas encore terminé), sinon le dernier débloqué
+  const playable = CATALOG.filter((e) => e.available && isUnlocked(prog, e.number));
+  const featured = playable.find((e) => !prog?.fragments.includes(e.number)) ?? playable[playable.length - 1] ?? CATALOG[0]!;
+  const def = useMemo(() => getEpisode(featured.number), [featured.number]);
+  const zones = def?.zones ?? [];
   const frags = prog?.fragments.length ?? 0;
   const show = (e: CatalogEntry) => { sfx.click(); setOpen(e); };
   return (
@@ -137,8 +145,8 @@ export function Home({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => v
           <Meta e={featured} prog={prog} />
           <p className="hero-synopsis">{featured.synopsis}</p>
           <div className="hero-actions">
-            <button className="cta play" onClick={onSolo}><span aria-hidden="true">▶</span> Jouer en solo</button>
-            <button className="cta ghost" onClick={onMulti}>Jouer à plusieurs</button>
+            <button className="cta play" onClick={() => onSolo(featured.number)}><span aria-hidden="true">▶</span> Jouer en solo</button>
+            <button className="cta ghost" onClick={() => onMulti(featured.number)}>Jouer à plusieurs</button>
             <button className="cta round" onClick={() => show(featured)} aria-label={`Plus d'infos sur ${featured.title}`}>ⓘ</button>
           </div>
         </div>
@@ -151,23 +159,24 @@ export function Home({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => v
       <div className="rows">
         <Row title="Les 10 chaînes" id="row-top10">
           {CATALOG.map((e) => (
-            <button key={e.number} className={`top10${e.available ? '' : ' locked'}`} onClick={() => show(e)}
-              aria-label={`Épisode ${e.number} : ${e.title}${e.available ? '' : ' (bientôt)'}`}>
+            <button key={e.number} className={`top10${e.available && isUnlocked(prog, e.number) ? '' : ' locked'}`} onClick={() => show(e)}
+              aria-label={`Épisode ${e.number} : ${e.title}${e.available ? (isUnlocked(prog, e.number) ? '' : ' (verrouillé)') : ' (bientôt)'}`}>
               <span className="top10-num" aria-hidden="true">{e.number}</span>
               <span className="poster" style={{ backgroundImage: artBackground(e, 'affiche') }}>
                 {!e.still && <span className="art-glyph" aria-hidden="true">{e.glyph}</span>}
                 <span className="poster-title">{e.title}</span>
                 {!e.available && <span className="badge-soon">Bientôt</span>}
+                {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon">🔒</span>}
                 {prog?.fragments.includes(e.number) && <span className="badge-done" aria-label="Terminé">✓</span>}
               </span>
             </button>
           ))}
         </Row>
 
-        <Row title="Épisode 1 · Les zones" id="row-zones">
+        <Row title={`Épisode ${featured.number} · Les zones`} id="row-zones">
           {zones.map((z, i) => (
             <button key={z.id} className="tile" onClick={() => show(featured)} aria-label={`Zone ${i + 1} : ${z.name}`}>
-              <span className="tile-art" style={{ backgroundImage: `url(/assets/ep01/backgrounds/${z.background.split(':')[2]}.jpg)` }} />
+              <span className="tile-art" style={{ backgroundImage: `url(${bgUrl(z.background)})` }} />
               <span className="tile-info">
                 <strong>{i + 1}. {z.name}</strong>
                 <span>{z.objective}</span>
@@ -180,7 +189,7 @@ export function Home({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => v
           {AVATARS.map((a) => (
             <div key={a.id} className="hero-card" style={{ ['--c' as string]: a.color }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={portrait(a.id)} alt="" />
+              <img src={portrait(a.id, def?.skin)} alt="" />
               <span className="hero-card-name">{a.name}</span>
               <span className="hero-card-role">{HERO_ROLES[a.id]}</span>
             </div>
@@ -194,7 +203,7 @@ export function Home({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => v
 }
 
 /** Page « Épisodes » : toutes les chaînes en grille d'affiches. */
-export function EpisodesGrid({ onSolo, onMulti }: { onSolo: () => void; onMulti: () => void }) {
+export function EpisodesGrid({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti: (n: number) => void }) {
   const prog = useProgress();
   const [open, setOpen] = useState<CatalogEntry | null>(null);
   return (
@@ -213,6 +222,7 @@ export function EpisodesGrid({ onSolo, onMulti }: { onSolo: () => void; onMulti:
               <span className="poster-num">{String(e.number).padStart(2, '0')}</span>
               <span className="poster-title">{e.title}</span>
               {!e.available && <span className="badge-soon">Bientôt</span>}
+              {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon">🔒</span>}
               {prog?.episodes[e.number] && <span className="badge-done" aria-label="Terminé">{'★'.repeat(prog.episodes[e.number]!.stars)}</span>}
             </span>
           </button>

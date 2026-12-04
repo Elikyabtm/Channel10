@@ -287,6 +287,29 @@ button { font-family: inherit; }
 .prompt { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); background: rgba(15,8,28,.82); border: 2px solid var(--violet-2); border-radius: 12px; padding: 8px 16px; font-size: 17px; }
 .kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border-radius: 6px; background: #efe6ff; color: #1d0f38; font-weight: 700; border-bottom: 3px solid #a58bd6; margin-right: 6px; font-size: 14px; text-align: center; }
 .hint { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: 80%; text-align: center; background: rgba(15,8,28,.7); border-radius: 10px; padding: 8px 14px; font-size: 15px; font-weight: 500; color: #e9dcff; }
+/* épisode 2 : jauge d'alerte, butin, piratage */
+.alert-gauge { position: absolute; top: 64px; right: 14px; width: 230px; background: rgba(15,8,28,.78); border: 2px solid var(--line); border-radius: 14px; padding: 6px 10px 8px; }
+.alert-label { font-size: 13px; letter-spacing: .5px; }
+.alert-bar { position: relative; height: 10px; margin-top: 4px; border-radius: 6px; background: #241a35; overflow: hidden; }
+.alert-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #6dff9b, #ffd36b 50%, #ff5b6b); background-size: 230px 100%; transition: width .2s; }
+.alert-bar > b { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.45); }
+.alert-gauge.t1 { border-color: #ffd36b; }
+.alert-gauge.t2 { border-color: #ff8a5b; }
+.alert-gauge.t3 { border-color: var(--danger); animation: alarm-blink .5s steps(2) infinite; }
+@keyframes alarm-blink { 50% { background: rgba(120,10,20,.85); } }
+.loot-chip { position: absolute; top: 126px; right: 14px; background: rgba(15,8,28,.78); border: 2px solid #ffd36b; border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+.hack { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(6,16,12,.92); border: 3px solid #39d98a; border-radius: 16px; padding: 12px 22px 14px; text-align: center; font-family: var(--mono, monospace); box-shadow: 0 0 30px rgba(57,217,138,.35); }
+.hack-title { color: #6dff9b; font-size: 14px; letter-spacing: 1px; }
+.hack-seq { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+.hack-seq span { width: 44px; height: 44px; display: grid; place-items: center; font-size: 28px; border-radius: 8px; background: #0f2a1d; color: #9af7c4; border: 2px solid #1f5a3d; }
+.hack-seq span.cur { border-color: #fff; color: #fff; transform: scale(1.12); }
+.hack-seq span.done { background: #39d98a; color: #062012; border-color: #39d98a; }
+.hack-timer { height: 8px; border-radius: 4px; background: #12301f; overflow: hidden; }
+.hack-timer > i { display: block; height: 100%; background: #39d98a; transition: width .1s linear; }
+.hack-timer > i.low { background: var(--danger); }
+.hack-help { margin-top: 8px; font-size: 12px; color: #b9e8cf; font-family: var(--display); }
+.hack-help .kbd { font-size: 12px; min-width: 20px; }
+@media (max-width: 760px) { .alert-gauge { width: 170px; } .hack-seq span { width: 34px; height: 34px; font-size: 22px; } }
 .zone-card { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); text-align: center; animation: zone-card 4s ease forwards; text-shadow: 0 4px 0 #1a0b33; }
 .zone-card .z1 { font-family: var(--mono); font-size: 13px; color: var(--lilac); }
 .zone-card .z2 { font-size: 44px; font-weight: 700; }
@@ -364,3 +387,15 @@ button { font-family: inherit; }
 .row-section, .row-wrap { min-width: 0; }
 .row-track { scroll-padding-inline: var(--gutter); }
 .row-arrow[hidden] { display: none; }
+
+/* choix de l'épisode (solo, salon) */
+.ep-picker { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 0 0 18px; }
+.ep-pick { position: relative; width: 220px; height: 96px; border-radius: 10px; border: 3px solid transparent; background: #1b1230 center / cover; color: #fff; font: inherit; text-align: left; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; box-shadow: inset 0 -60px 40px -20px rgba(0,0,0,.85); }
+.ep-pick:hover:not(:disabled), .ep-pick:focus-visible { border-color: var(--violet-2); outline: none; }
+.ep-pick.on { border-color: #fff; box-shadow: inset 0 -60px 40px -20px rgba(0,0,0,.85), 0 0 18px rgba(167,139,250,.6); }
+.ep-pick.locked { cursor: not-allowed; filter: grayscale(.8) brightness(.6); }
+.ep-pick-num { font-family: var(--mono); font-size: 11px; color: var(--lilac); }
+.ep-pick-title { font-weight: 700; font-size: 18px; }
+.ep-pick-lock { position: absolute; top: 8px; right: 8px; left: 8px; font-size: 12px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 2px 6px; }
+.ep-pick-done { position: absolute; top: 8px; right: 10px; color: var(--ok, #6dff9b); font-weight: 800; }
+@media (max-width: 760px) { .ep-pick { width: min(100%, 300px); height: 80px; } }

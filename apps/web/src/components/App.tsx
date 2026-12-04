@@ -19,6 +19,8 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('boot');
   const [lobby, setLobby] = useState<LobbyState | null>(null);
   const [episode, setEpisode] = useState(1);
+  /** Épisode choisi dans le catalogue (solo, ou envoyé par l'hôte en créant un salon). */
+  const [chosenEp, setChosenEp] = useState(1);
   const [trainingAvatar, setTrainingAvatar] = useState<AvatarId>('aya');
   const [toast, setToast] = useState('');
   const [devMode, setDevMode] = useState(false);
@@ -58,10 +60,24 @@ export default function App() {
 
   const leave = async () => { await net.leave(); setLobby(null); setScreen('menu'); };
 
-  /** Solo : crée un salon d'un joueur, choisit l'avatar et lance aussitôt (l'écran « game » s'ouvre sur « started »). */
+  /** Choisit l'épisode côté serveur (vérifie le déblocage) ; attend la confirmation dans l'état du salon. */
+  const pickEpisode = async (ep: number) => {
+    if (!net.lobby || net.lobby.episode === ep) return;
+    let refused = '';
+    const off = net.on<string>('error', (e) => { refused = e; });
+    net.send(MSG.episode, ep);
+    const t0 = Date.now();
+    while (net.lobby?.episode !== ep && !refused && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 50));
+    off();
+    if (net.lobby?.episode !== ep) throw new Error(refused || 'Épisode indisponible sur ce serveur.');
+  };
+
+  /** Solo : crée un salon d'un joueur, choisit l'épisode et l'avatar puis lance aussitôt (l'écran « game » s'ouvre sur « started »). */
   const soloAvatar = useRef<AvatarId>('aya');
-  const startSolo = async (name: string, avatar: AvatarId) => {
+  const soloEp = useRef(1);
+  const startSolo = async (name: string, avatar: AvatarId, ep = soloEp.current) => {
     soloAvatar.current = avatar;
+    soloEp.current = ep;
     setName(name);
     if (net.room) await net.leave();
     try { await net.create(true); }
@@ -72,8 +88,20 @@ export default function App() {
       await net.leave();
       throw new Error('Le serveur ne gère pas encore le mode solo : il doit être redéployé avec la dernière version.');
     }
+    try { await pickEpisode(ep); }
+    catch (e) { await net.leave(); throw e; }
     net.send(MSG.avatar, avatar);
     net.send(MSG.start);
+  };
+  /** Ouvrir le solo ou le multijoueur sur un épisode donné (catalogue). */
+  const openSolo = (n = 1) => { setChosenEp(n); setScreen('solo'); };
+  const openMulti = (n = 1) => { setChosenEp(n); setScreen('multi'); };
+  /** Salon créé : l'hôte y applique l'épisode choisi dans le catalogue. */
+  const onJoined = async () => {
+    setScreen('lobby');
+    const t0 = Date.now();
+    while (!net.lobby && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 50));
+    if (net.isHost && chosenEp !== net.lobby?.episode) await pickEpisode(chosenEp).catch((e) => { setToast(String((e as Error).message)); setTimeout(() => setToast(''), 4000); });
   };
   const replaySolo = async () => {
     setScreen('launch');
@@ -87,7 +115,8 @@ export default function App() {
   if (screen === 'offline') {
     const q = new URLSearchParams(window.location.search);
     const previewZone = q.get('dev') === '1' && q.get('zone') !== null ? Number(q.get('zone')) : undefined;
-    return <GameView mode="offline" avatar={trainingAvatar} name={getName() || 'Vous'} previewZone={previewZone} onExit={() => setScreen('menu')} />;
+    const previewEpisode = q.get('ep') !== null ? Number(q.get('ep')) : undefined;
+    return <GameView mode="offline" avatar={trainingAvatar} name={getName() || 'Vous'} previewZone={previewZone} previewEpisode={previewEpisode} onExit={() => setScreen('menu')} />;
   }
   if (screen === 'boot') {
     return (
@@ -108,11 +137,11 @@ export default function App() {
   return (
     <Shell current={current} go={go} dev={devMode} bare={screen !== 'menu' && screen !== 'episodes'}>
       {toast && <div className="toast" role="alert">{toast}</div>}
-      {screen === 'menu' && <Home onSolo={() => setScreen('solo')} onMulti={() => setScreen('multi')} />}
-      {screen === 'episodes' && <EpisodesGrid onSolo={() => setScreen('solo')} onMulti={() => setScreen('multi')} />}
-      {screen === 'solo' && <SoloScreen start={startSolo} back={toMenu} />}
+      {screen === 'menu' && <Home onSolo={openSolo} onMulti={openMulti} />}
+      {screen === 'episodes' && <EpisodesGrid onSolo={openSolo} onMulti={openMulti} />}
+      {screen === 'solo' && <SoloScreen start={startSolo} back={toMenu} episode={chosenEp} setEpisode={setChosenEp} />}
       {screen === 'launch' && <p className="center-msg">Lancement de la partie…</p>}
-      {screen === 'multi' && <MultiScreen net={net} onJoined={() => setScreen('lobby')} back={toMenu} />}
+      {screen === 'multi' && <MultiScreen net={net} onJoined={onJoined} back={toMenu} />}
       {screen === 'lobby' && lobby && <LobbyScreen net={net} lobby={lobby} leave={leave} />}
       {screen === 'lobby' && !lobby && <p className="center-msg">Connexion au salon…</p>}
       {screen === 'account' && <AccountScreen back={toMenu} />}

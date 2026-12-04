@@ -15,7 +15,7 @@ Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs
 
 Progression linéaire : chaque épisode terminé rapporte un fragment de télécommande et débloque la chaîne suivante. The Director reste l'antagoniste de toute la série ; le dixième fragment, récupéré à la fin de The Last Hope, complète la télécommande et permet de quitter la télévision.
 
-Priorité de développement : l'épisode 1 d'abord (finition, équilibrage 2-4 joueurs), puis les épisodes suivants dans l'ordre.
+Priorité de développement : épisodes 1 et 2 jouables ; les épisodes suivants dans l'ordre.
 
 ## Épisode 1
 Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
@@ -26,6 +26,34 @@ Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagé
 - Une torche tombée dans l'eau ou le vide revient au dernier brasero allumé avec elle, sinon à sa place de départ.
 - Menu pause : « Revenir au dernier checkpoint » pour un joueur bloqué. Validé par le serveur : joueur vivant, hors poursuite, au plus une fois toutes les 3 s. La torche suit le joueur, une caisse portée est posée.
 - Ennemis : l'épisode 1 garde des ennemis simples (un saut suffit, sauf les guerriers de glace : deux). Des ennemis plus résistants sont prévus pour les épisodes suivants.
+
+## Épisode 2 — Bella Ciao (infiltration)
+Braquage d'une banque-imprimerie. Nouvel axe de difficulté : **ne pas être vu**. L'épisode 1 apprenait à se déplacer et à s'entraider ; ici les ennemis repèrent, l'erreur d'un joueur a une conséquence collective (l'alarme) et plusieurs épreuves sont chronométrées.
+
+**Systèmes** (`packages/shared/src/systems/heist.ts`, chacun activable par n'importe quel épisode) :
+- **Alerte** : jauge commune 0–100. Paliers à 40 (méfiance : caméras et gardes plus vifs) et 70 (alerte rouge : gardes plus rapides, vue plus longue). Redescend après 2,5 s sans être vu, sauf dans le coffre. À 100 : **alarme**, toute l'équipe revient au dernier poste radio (checkpoint). Ce qui est acquis (terminaux piratés, panneaux synchronisés, butin déposé) le reste ; le butin porté retourne à sa place ; l'alerte repart à 25.
+- **Détection** : caméras (cône qui balaie, arrêté par les murs), gardes (lampe devant eux, on peut les assommer en leur sautant dessus par derrière), drones (faisceau vertical, inoffensifs mais vigilants), chiens (flairent à courte distance, même cachés ; on ne peut pas les assommer, il faut les sauter).
+- **Cachettes** : accroupi (S/↓) et immobile derrière un bureau ou une palette = invisible aux caméras, gardes et drones. Les conduits cachent aussi des chiens.
+- **Lasers** : fixes, clignotants, ou coupés par une dalle, un terminal ou un panneau. Les toucher blesse et fait monter l'alerte.
+- **Piratage** : E sur un terminal, puis une séquence de flèches à taper dans un temps limité (plus long en solo). Une erreur relance une autre séquence et fait monter l'alerte. Certains terminaux se referment au bout de 15 s.
+- **Panneaux de sécurité** : à activer ensemble dans une courte fenêtre. Le nombre de panneaux suit l'effectif (les panneaux « 3 joueurs » ou « 4 joueurs » n'existent pas pour une équipe plus petite) ; en solo la fenêtre est triplée pour courir de l'un à l'autre.
+- **Butin** : sacs, liasses, lingots. Porter ralentit et réduit le saut (lingot > sac > liasse) ; impossible de passer un conduit chargé. Le nombre d'objets à déposer suit l'effectif.
+- **Conduits** : E pour passer d'un conduit à l'autre sans être vu ; ils offrent des itinéraires alternatifs.
+
+**Zones** (difficulté croissante) :
+1. **L'arrivée** (parking) : une caméra, une cachette, un garde, le premier terminal (3 flèches), un conduit de contournement.
+2. **Le grand hall** : passerelle, garde et chien, caméra au-dessus des panneaux ; panneaux synchronisés (2 à 4 selon l'effectif).
+3. **La salle des lasers** (sombre) : lasers clignotants, caisse sur une dalle pour couper un laser, drone et cachettes, terminal long (5 flèches) sous une caméra.
+4. **L'imprimerie** : butin à rapporter au chariot (2 à 5 objets selon l'effectif), deux gardes, conduits, laser.
+5. **Le coffre** : l'alerte ne redescend plus ; deux terminaux temporisés à ouvrir ensemble, puis un verrou qui garde la porte ouverte, panneaux en hauteur, lingots à charger dans le monte-charge.
+6. **La fuite** (tunnel, sombre) : l'alarme sonne, la police avance derrière l'équipe ; chiens, lasers, panneaux à activer en courant, portail.
+
+**Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque changent (`characters/<héros>/ep02`).
+
+**Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin réduit, temps de piratage allongé). Vérifié par un parcours complet automatisé, sans alarme.
+
+## Suite de la série
+Chaque épisode réutilise des systèmes existants et en ajoute de nouveaux (plan détaillé : `packages/shared/src/levels/roadmap.ts`). L'épisode 10 reprend les compétences des neuf autres, en plus difficile.
 
 ## Mode solo
 Le jeu se joue aussi seul, sans bot ni coéquipier contrôlé par l'ordinateur.

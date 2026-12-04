@@ -1,6 +1,6 @@
 # Tests exécutés et limites
 
-Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 3 décembre 2026.
+Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 4 décembre 2026 (intégration de l'épisode 2).
 
 ## Résultats
 
@@ -8,8 +8,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, parcours complets | `npm test -w @channel10/shared` | **44 / 44** |
-| Serveur Colyseus, vrais clients, comptes | `npm test -w @channel10/server` | **23 / 23** |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **73 / 73** |
+| Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase | `npm run test:e2e` | **13 / 13**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
 | Navigateurs réels, avec le faux Supabase (nouvelle interface, avant le test des carrousels) | `npm run test:e2e` | **11 / 11** |
 | Navigateurs réels, serveurs de dev, sans Supabase | `npm run test:e2e` | **9 / 9**, 2 tests des comptes ignorés (exécution précédente, ancienne interface) |
@@ -135,6 +137,27 @@ Contrôle visuel de l'interface façon streaming : captures en 1440 × 900 et en
 
 Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifier le terrain, les props, les échelles, la herse, la glace, les ennemis, l'obscurité du souterrain et le front de glace de la poursuite.
 
+### Épisode 2 — Bella Ciao
+
+**Systèmes (`packages/shared/test/heist.test.ts`, 25 tests)** :
+- architecture : chaque épisode déclare ses systèmes ; l'épisode 1 n'en charge aucun ; interrupteurs virtuels selon l'effectif ;
+- détection : cône de caméra arrêté par les murs, lampe du garde seulement devant lui, faisceau du drone, flair du chien (même caché), cachettes ;
+- alerte : montée, paliers, baisse après un délai, pas de baisse dans le coffre ; alarme = retour au poste radio, acquis conservés, butin porté remis en place ;
+- lasers clignotants et coupés par dalle ou terminal ; piratage (bonne séquence, joueur immobilisé, erreur qui relance une séquence, séquences déterministes, terminal temporisé) ;
+- panneaux synchronisés adaptés à l'effectif, fenêtre triplée en solo ; butin (ralentissement, dépôt adapté à l'effectif, pas de conduit chargé) ; conduits ; poursuite policière.
+
+**Parcours complets (`packages/shared/test/heist-playthrough.test.ts`)** : les six zones jouées avec de vraies entrées clavier, **en solo et à 2, 3 et 4 joueurs**, de l'arrivée au portail du tunnel, **sans aucune alarme**. Le pilote attend les caméras, contourne ou assomme les gardes, pirate les terminaux, synchronise les panneaux, porte le butin et passe les lasers clignotants.
+
+**Serveur** : un profil neuf ne peut pas choisir l'épisode 2 (message « Terminez d'abord l'épisode 1… ») ; après une victoire à l'épisode 1, il le lance, la simulation charge les systèmes et la victoire rapporte le fragment 2.
+
+**Navigateur** (`tests/e2e/run.mjs`) :
+- aperçu `?dev=1&ep=2` : tenue Bella Ciao affichée, jauge d'alerte, cachette (accroupi = caché), piratage d'un terminal en tapant les flèches dans la fenêtre de piratage ;
+- solo en ligne : choix de l'épisode dans « Qui joue ? », portraits en tenue, Léa en tenue dans le jeu, déplacement validé par le serveur ;
+- 2 clients : l'hôte choisit Bella Ciao dans le salon, les deux joueurs le voient, tenues et jauge des deux côtés, déplacement synchronisé ;
+- accueil : l'épisode 2 est marqué verrouillé tant que l'épisode 1 n'est pas terminé, et jouable si le serveur ouvre tout.
+
+**Contrôle visuel** : captures des six zones via `?dev=1&ep=2&zone=N` (sols, passerelles, caméras et cônes, lasers, terminaux et panneaux, butin, dépôt, conduits, gardes, obscurité du tunnel).
+
 ## Limites connues
 
 - **Déploiement.** Client sur Vercel et serveur sur Railway (`channel10-production.up.railway.app`), mis en place par le propriétaire du projet le 3 décembre 2026, qui a confirmé que le jeu fonctionne en ligne. Ce fonctionnement n'a pas pu être vérifié depuis l'environnement de développement, dont le réseau bloque l'accès à Railway ; aucun test automatisé n'a été lancé contre la version en ligne.
@@ -149,4 +172,9 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
   - Certaines poses viennent d'un découpage automatique des planches ; voir `art/checks/animations-contact.png`.
   - La herse, le pont-levis, le mur de glace de la poursuite et les particules sont dessinés en code faute d'asset dédié.
   - Les sons sont synthétisés (WebAudio), sans fichiers audio.
+- **Épisode 2.**
+  - Parcours complet prouvé dans la simulation seulement ; dans le navigateur, seuls le début de partie, la cachette et le piratage sont testés. Pas encore joué de bout en bout par des humains : la difficulté (fenêtres des caméras, durée des piratages) reste à régler.
+  - Les ennemis n'ont qu'une pose par état et les héros n'ont pas de poses dédiées pour le portage, l'échelle, le piratage ou l'accroupi : poses reprises et animées en code.
+  - Pas d'image fournie pour le terminal, le dépôt, les sols ni la police : remplacements décrits dans `documentation/ASSETS_EP02.md`.
+  - Les nouveautés (épisode 2, choix d'épisode, `/health` avec `"episodes"`) ne sont pas encore déployées : il faut redéployer Railway puis Vercel.
 - **Bureau uniquement.** Le jeu se joue au clavier, sur ordinateur ; le mobile n'est pas pris en charge.

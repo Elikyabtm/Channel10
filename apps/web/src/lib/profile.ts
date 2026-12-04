@@ -30,7 +30,12 @@ function serverUrl() {
 export const SERVER_URL = serverUrl();
 export const HTTP_URL = SERVER_URL.replace(/^ws/, 'http');
 
-export interface ServerProgress { fragments: number[]; episodes: Record<string, { stars: number; bestTime: number }> }
+export interface ServerProgress { fragments: number[]; episodes: Record<string, { stars: number; bestTime: number }>; /** serveur en mode « tous les épisodes ouverts » */ unlockAll?: boolean }
+
+/** L'épisode n est-il jouable ? (N ouvert quand N-1 est terminé ; le serveur vérifie de son côté.) */
+export function isUnlocked(prog: ServerProgress | null, n: number) {
+  return n <= 1 || !!prog?.unlockAll || !!prog?.fragments.includes(n - 1);
+}
 export async function fetchProgress(): Promise<ServerProgress | null> {
   try {
     // connecté : progression du compte ; sinon celle du profil invité de cet appareil
@@ -39,6 +44,9 @@ export async function fetchProgress(): Promise<ServerProgress | null> {
     const r = token
       ? await fetch(`${HTTP_URL}/progress/me`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
       : await fetch(`${HTTP_URL}/progress/${getProfileId()}`, { cache: 'no-store' });
-    return r.ok ? await r.json() : null;
+    if (!r.ok) return null;
+    const p = (await r.json()) as ServerProgress;
+    const h = await fetch(`${HTTP_URL}/health`, { cache: 'no-store' }).then((x) => x.json()).catch(() => null);
+    return { ...p, unlockAll: !!h?.unlockAll };
   } catch { return null; }
 }

@@ -1,10 +1,11 @@
 'use client';
 import * as Phaser from 'phaser';
 import {
-  CRATE_SIZE, ENEMY_STATS, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, entitiesOf, evalCondition, type EntityDef, type GameEvent, type ZoneDef,
+  CAMERA_HALF_ANGLE, CRATE_SIZE, DRONE_LIGHT, ENEMY_STATS, GUARD_SIGHT, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, alertTier, entitiesOf, evalCondition, laserActive,
+  type EntityDef, type GameEvent, type Rect, type ZoneDef,
 } from '@channel10/shared';
 import type { GameController, RPlayer, RState } from './controller';
-import { createAnimations, createProceduralTextures, queueAssets, type Manifest } from './textures';
+import { createAnimations, createProceduralTextures, queueAssets, skinEntry, skinOwner, type Manifest } from './textures';
 import { sfx } from '@/lib/audio';
 import { getSettings } from '@/lib/profile';
 
@@ -13,6 +14,33 @@ export const VIEW_H = 720;
 const AVATAR_COLORS: Record<string, number> = { aya: 0x5b7cff, nail: 0xff5b6b, lea: 0x4fd16b, tom: 0xffc845 };
 
 type Ent<K extends EntityDef['kind']> = Extract<EntityDef, { kind: K }>;
+
+/** Images des objets communs selon l'habillage de l'épisode (EpisodeDef.art). */
+const PROPS: Record<string, Record<string, string>> = {
+  ep01: {
+    plateOff: 'ep01:props:plate-off', plateOn: 'ep01:props:plate-on', leverOff: 'ep01:props:lever-off', leverOn: 'ep01:props:lever-on',
+    cpOff: 'ep01:props:checkpoint-off', cpOn: 'ep01:props:checkpoint-on', doorOpen: 'ep01:props:door-open', doorClosed: 'ep01:props:door-closed',
+    portal: 'ep01:props:portal', crate: 'ep01:props:crate', gate: 'portcullis', ladder: 'ep01:terrain:ladder-wood',
+  },
+  ep02: {
+    plateOff: 'ep02:props:pressure-up', plateOn: 'ep02:props:pressure-down', leverOff: 'ep01:props:lever-off', leverOn: 'ep01:props:lever-on',
+    cpOff: 'ep02:props:radio-off', cpOn: 'ep02:props:radio-on', doorOpen: 'ep02:props:door-open', doorClosed: 'ep02:props:door-closed',
+    portal: 'ep02:props:portal', crate: 'ep02:props:crate', gate: 'ep02:props:gate-lowered', ladder: 'ep02:terrain:ladder',
+  },
+};
+/** Terrains de l'épisode 2 dessinés en code : [corps, bord supérieur, liseré]. */
+const FLAT_SKINS: Record<string, [number, number, number]> = {
+  concrete: [0x474c59, 0x8c93a3, 0x2c3039],
+  marble: [0xcfc8bd, 0xf1ece3, 0xb8963e],
+  metal: [0x363b45, 0x707986, 0x1e2229],
+  dirt: [0x3b2c22, 0x5d4733, 0x241a13],
+};
+/** Terrains de l'épisode 2 représentés par une image (bureau, palette de billets, tas d'or). */
+const IMAGE_SKINS: Record<string, string> = { desk: 'ep02:terrain:desk', pallet: 'ep02:terrain:cash-pallet', goldpile: 'ep02:terrain:gold-pile' };
+const LOOT_IMG: Record<string, [string, number]> = { bag: ['ep02:props:loot-bag', 58], gold: ['ep02:props:gold-bar', 46], cash: ['ep02:props:cash', 48] };
+
+interface LaserView { def: Ent<'laser'>; beam: Phaser.GameObjects.Rectangle; core: Phaser.GameObjects.Rectangle; emit: Phaser.GameObjects.Image[] }
+interface PanelView { def: Ent<'panel'>; img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics }
 
 interface PlayerView { root: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; tag: Phaser.GameObjects.Text; torch: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Graphics; anim: string; avatar: string }
 
@@ -41,6 +69,18 @@ export class PlayScene extends Phaser.Scene {
   ladders = new Map<string, Phaser.GameObjects.Image>();
   ice = new Map<string, Phaser.GameObjects.Image>();
   spikes = new Map<string, Phaser.GameObjects.TileSprite>();
+  cameraProps = new Map<string, Phaser.GameObjects.Image>();
+  lasers = new Map<string, LaserView>();
+  terminals = new Map<string, Phaser.GameObjects.Image>();
+  panels = new Map<string, PanelView>();
+  loot = new Map<string, Phaser.GameObjects.Image>();
+  deposits = new Map<string, Phaser.GameObjects.Text>();
+  vents = new Map<string, Phaser.GameObjects.Image>();
+  marks = new Map<string, Phaser.GameObjects.Text>();
+  cones: Phaser.GameObjects.Graphics | null = null;
+  police: Phaser.GameObjects.Container | null = null;
+  /** Murs pleins de la zone (occultation des cônes de vision). */
+  occluders: Rect[] = [];
   exitSprite: Phaser.GameObjects.Image | null = null;
   chaseWall: Phaser.GameObjects.Image | null = null;
   chaseBody: Phaser.GameObjects.Rectangle | null = null;
@@ -56,13 +96,20 @@ export class PlayScene extends Phaser.Scene {
 
   constructor() { super('play'); }
 
+  /** Habillage de l'épisode (préfixe des images) et clé d'un objet commun dans cet habillage. */
+  get art() { return this.ctrl.episode.art ?? 'ep01'; }
+  private prop(name: string) {
+    const k = (PROPS[this.art] ?? PROPS.ep01)[name] ?? PROPS.ep01[name];
+    return this.textures.exists(k) ? k : PROPS.ep01[name];
+  }
+
   init(data: { ctrl: GameController; manifest: Manifest; onProgress?: (p: number) => void; onReady?: () => void }) {
     this.ctrl = data.ctrl; this.manifest = data.manifest; this.onProgress = data.onProgress; this.onReady = data.onReady;
   }
 
   preload() {
     this.load.on('progress', (v: number) => this.onProgress?.(v));
-    queueAssets(this, this.manifest);
+    queueAssets(this, this.manifest, this.art, this.ctrl.episode.skin);
   }
 
   create() {
@@ -97,7 +144,9 @@ export class PlayScene extends Phaser.Scene {
   private clearZone() {
     for (const o of this.zoneObjects) o.destroy();
     this.zoneObjects = [];
-    for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes] as Map<string, unknown>[]) m.clear();
+    for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes,
+      this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks] as Map<string, unknown>[]) m.clear();
+    this.cones = null; this.police = null; this.occluders = [];
     this.exitSprite = null; this.chaseWall = null; this.chaseBody = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
   }
   private own<T extends Phaser.GameObjects.GameObject>(o: T): T { this.zoneObjects.push(o); return o; }
@@ -109,6 +158,7 @@ export class PlayScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, z.width, z.height);
     cam.setBackgroundColor(z.dark ? '#0b0912' : '#1b2440');
+    this.occluders = z.solids.filter((s) => s.skin !== 'invisible' && s.h > 60);
 
     // fond décoratif en parallaxe (aucune collision)
     const bg = this.own(this.add.image(0, 0, z.background).setOrigin(0, 0).setDepth(-100));
@@ -118,7 +168,7 @@ export class PlayScene extends Phaser.Scene {
     const range = Math.max(1, z.width - VIEW_W);
     bg.setScrollFactor(Math.max(0, Math.min(1, (bgW - VIEW_W) / range)), 0);
     bg.y = -VIEW_H * 0.1;
-    if (z.dark) bg.setTint(0x6a5f86);
+    if (z.dark) bg.setTint(this.art === 'ep01' ? 0x6a5f86 : 0x7d7690);
 
     for (const d of z.decor.filter((x) => x.depth !== 'front')) this.decor(d.key, d.x, d.y, d.w, d.flip, -5, d.alpha);
     for (const s of z.solids) this.drawSolid(s.x, s.y, s.w, s.h, s.skin);
@@ -131,24 +181,41 @@ export class PlayScene extends Phaser.Scene {
     if (ex.kind === 'portal') {
       const glow = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h / 2, 'glow-purple').setScale(2.2).setBlendMode(Phaser.BlendModes.ADD).setDepth(-2));
       this.tweens.add({ targets: glow, alpha: 0.5, scale: 2.6, duration: 1100, yoyo: true, repeat: -1 });
-      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h, 'ep01:props:portal').setOrigin(0.5, 1).setDisplaySize(ex.w + 60, ex.h + 20).setDepth(-1));
+      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h, this.prop('portal')).setOrigin(0.5, 1).setDisplaySize(ex.w + 60, ex.h + 20).setDepth(-1));
       this.lightSpots.push({ x: ex.x + ex.w / 2, y: ex.y + ex.h / 2, r: 360 });
     } else {
-      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h + 6, 'ep01:props:door-closed').setOrigin(0.5, 1).setDepth(-1));
+      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h + 6, this.prop('doorClosed')).setOrigin(0.5, 1).setDepth(-1));
       this.exitSprite.setScale((ex.w + 40) / this.exitSprite.width);
     }
 
-    // effets d'ambiance
-    if (!z.dark) {
+    // effets d'ambiance : neige (épisode 1), poussière en suspension (banque), obscurité
+    const ambience = z.ambience ?? (z.dark ? 'none' : 'snow');
+    if (ambience === 'snow') {
       const snow = this.own(this.add.particles(0, 0, 'flake', {
         x: { min: -100, max: VIEW_W + 100 }, y: -20, lifespan: 7000, speedY: { min: 40, max: z.cold ? 110 : 70 }, speedX: { min: -30, max: z.cold ? -90 : 20 },
         scale: { min: 0.3, max: 1 }, alpha: { min: 0.4, max: 0.9 }, quantity: z.cold ? 3 : 1, frequency: 60,
       }));
       snow.setScrollFactor(0).setDepth(45);
-    } else {
-      this.darkness = this.own(this.add.renderTexture(0, 0, VIEW_W, VIEW_H).setOrigin(0, 0).setScrollFactor(0).setDepth(42));
+    } else if (ambience === 'dust') {
+      const dust = this.own(this.add.particles(0, 0, 'dust', {
+        x: { min: 0, max: VIEW_W }, y: { min: 0, max: VIEW_H }, lifespan: 6000, speedX: { min: -8, max: 8 }, speedY: { min: -6, max: 6 },
+        scale: { min: 0.08, max: 0.22 }, alpha: { start: 0, end: 0.5, ease: 'Sine.easeInOut' }, frequency: 220,
+      }));
+      dust.setScrollFactor(0).setDepth(45);
     }
-    if (z.chase) {
+    if (z.dark) this.darkness = this.own(this.add.renderTexture(0, 0, VIEW_W, VIEW_H).setOrigin(0, 0).setScrollFactor(0).setDepth(42));
+    // cônes de vision (caméras, lampes des gardes, faisceaux des drones) : visibles même dans le noir
+    if (this.ctrl.episode.systems?.includes('detection')) this.cones = this.own(this.add.graphics().setDepth(z.dark ? 43 : 15).setBlendMode(Phaser.BlendModes.ADD));
+    if (z.chase && z.chaseSkin === 'police') {
+      // poursuite policière : nuit percée de gyrophares rouges et bleus qui avancent avec le front
+      this.chaseBody = this.own(this.add.rectangle(0, 0, 2400, z.height, 0x07070f, 0.92).setOrigin(1, 0).setDepth(25).setVisible(false));
+      const red = this.add.image(0, -40, 'glow-red').setScale(2.4).setBlendMode(Phaser.BlendModes.ADD);
+      const blue = this.add.image(0, 40, 'glow-blue').setScale(2.4).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.2);
+      const bar = this.add.rectangle(-30, 0, 60, 16, 0x15151d).setStrokeStyle(2, 0x3a3a48);
+      this.police = this.own(this.add.container(0, 760, [red, blue, bar]).setDepth(26).setVisible(false));
+      this.tweens.add({ targets: red, alpha: 0.15, duration: 260, yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: blue, alpha: 1, duration: 260, yoyo: true, repeat: -1 });
+    } else if (z.chase) {
       // front de glace : corps uni + un seul bord dentelé (pas de répétition en colonnes)
       this.chaseBody = this.own(this.add.rectangle(0, 0, 2400, z.height, 0x284a8c, 0.93).setOrigin(1, 0).setDepth(25).setVisible(false));
       this.chaseWall = this.own(this.add.image(0, 0, 'icewall').setOrigin(1, 0).setDisplaySize(256, z.height).setDepth(25).setVisible(false));
@@ -180,6 +247,14 @@ export class PlayScene extends Phaser.Scene {
 
   private drawSolid(x: number, y: number, w: number, h: number, skin: string) {
     if (skin === 'invisible') return;
+    if (FLAT_SKINS[skin]) { this.drawFlat(x, y, w, h, skin); return; }
+    if (IMAGE_SKINS[skin]) {
+      // meuble ou pile servant d'obstacle : l'image couvre le bloc, pieds au sol
+      const img = this.own(this.add.image(x + w / 2, y + h + 4, IMAGE_SKINS[skin]).setOrigin(0.5, 1).setDepth(2));
+      const sx = (w + 24) / img.width;
+      img.setScale(sx, Math.max(sx, (h + 18) / img.height));
+      return;
+    }
     if (skin === 'ground') {
       const sc = 0.82;
       const top = this.own(this.add.tileSprite(x, y - 44 * sc, w, 140 * sc, 'ep01:terrain:ground-long', 'top').setOrigin(0, 0).setDepth(2));
@@ -221,7 +296,40 @@ export class PlayScene extends Phaser.Scene {
     this.own(this.add.rectangle(x, y, w, h, 0x3a3650).setOrigin(0, 0).setDepth(1));
   }
 
+  /** Sol, murs et planchers de l'épisode 2 : aplats dessinés en code (béton, marbre, métal, terre). */
+  private drawFlat(x: number, y: number, w: number, h: number, skin: string) {
+    const [body, top, line] = FLAT_SKINS[skin];
+    const g = this.own(this.add.graphics().setDepth(2));
+    g.fillStyle(body, 1).fillRect(x, y, w, h);
+    g.fillStyle(top, 1).fillRect(x, y, w, 12);
+    g.fillStyle(line, 1).fillRect(x, y + 12, w, 3);
+    if (skin === 'concrete' || skin === 'dirt') {
+      g.fillStyle(line, 0.5);
+      for (let px = x + 90; px < x + w; px += 180) g.fillRect(px, y + 15, 3, Math.min(h - 15, 70));
+    } else if (skin === 'marble') {
+      g.lineStyle(2, 0xa59c8f, 0.5);
+      for (let px = x + 40; px < x + w; px += 140) g.lineBetween(px, y + 20, px + 50, y + Math.min(h, 90));
+      g.fillStyle(line, 1).fillRect(x, y + 12, w, 4);
+    } else if (skin === 'metal') {
+      g.fillStyle(0x9aa3b0, 1);
+      for (let px = x + 12; px < x + w - 6; px += 40) g.fillCircle(px, y + 6, 2.5);
+      if (h > 40) for (let py = y + 50; py < y + h - 10; py += 80) g.fillStyle(line, 0.7).fillRect(x + 6, py, w - 12, 3);
+    }
+  }
+
   private drawPlatform(x: number, y: number, w: number, skin: string) {
+    if (skin === 'catwalk') {
+      // passerelle métallique de l'épisode 2 : découpée en tronçons pour garder les proportions
+      if (w > 780) { for (let px = x; px < x + w; px += 700) this.drawPlatform(px, y, Math.min(700, x + w - px), skin); return; }
+      const key = w <= 250 ? 'ep02:terrain:bridge-small' : w <= 420 ? 'ep02:terrain:bridge-medium' : 'ep02:terrain:bridge-long';
+      if (this.textures.exists(key)) {
+        const img = this.own(this.add.image(x + w / 2, y - 8, key).setOrigin(0.5, 0).setDepth(2));
+        const sx = (w + 16) / img.width;
+        img.setScale(sx, Math.min(sx, 0.55));
+        return;
+      }
+    }
+    if (FLAT_SKINS[skin]) { this.drawFlat(x, y, w, 22, skin); return; }
     const pick = (opts: [number, string][]) => opts.find(([max]) => w <= max)?.[1] ?? opts[opts.length - 1][1];
     let key = 'ep01:terrain:wood-large', offY = 14;
     if (skin === 'wood') key = pick([[170, 'ep01:terrain:wood-small'], [300, 'ep01:terrain:wood-medium'], [99999, 'ep01:terrain:wood-large']]);
@@ -243,11 +351,13 @@ export class PlayScene extends Phaser.Scene {
 
   private buildEntities(z: ZoneDef) {
     for (const l of entitiesOf(z, 'ladder')) {
-      const key = l.skin === 'rope' ? 'ep01:terrain:ladder-rope' : 'ep01:terrain:ladder-wood';
+      const key = l.skin === 'rope' ? 'ep01:terrain:ladder-rope' : this.prop('ladder');
       this.ladders.set(l.id, this.own(this.add.image(l.x + 20, l.y - 12, key).setOrigin(0.5, 0).setDisplaySize(56, l.h + 12).setDepth(3)));
     }
     for (const g of entitiesOf(z, 'gate')) {
-      const img = this.own(this.add.image(g.x - 7, g.y, 'portcullis').setOrigin(0, 0).setDisplaySize(g.w + 14, g.h).setDepth(4));
+      const key = g.skin === 'door' && this.art !== 'ep01' ? this.prop('doorClosed') : this.prop('gate');
+      const img = this.own(this.add.image(g.x - 7, g.y, key).setOrigin(0, 0).setDisplaySize(g.w + 14, g.h).setDepth(4));
+      img.setData('door', key === this.prop('doorClosed'));
       this.gates.set(g.id, img);
     }
     for (const d of entitiesOf(z, 'drawbridge')) {
@@ -278,12 +388,12 @@ export class PlayScene extends Phaser.Scene {
     }
     for (const p of entitiesOf(z, 'plate')) {
       const w = (p.w ?? 90) + 20;
-      const img = this.own(this.add.image(p.x + (p.w ?? 90) / 2, p.y + 4, 'ep01:props:plate-off').setOrigin(0.5, 1).setDepth(5));
+      const img = this.own(this.add.image(p.x + (p.w ?? 90) / 2, p.y + 4, this.prop('plateOff')).setOrigin(0.5, 1).setDepth(5));
       img.setScale(w / img.width);
       this.plates.set(p.id, img);
     }
     for (const l of entitiesOf(z, 'lever')) {
-      const img = this.own(this.add.image(l.x, l.y + 4, 'ep01:props:lever-off').setOrigin(0.5, 1).setDepth(5));
+      const img = this.own(this.add.image(l.x, l.y + 4, this.prop('leverOff')).setOrigin(0.5, 1).setDepth(5));
       img.setScale(84 / img.width);
       this.levers.set(l.id, img);
     }
@@ -298,9 +408,64 @@ export class PlayScene extends Phaser.Scene {
       this.braziers.set(b.id, { off, on, glow, embers });
     }
     for (const c of entitiesOf(z, 'checkpoint')) {
-      const img = this.own(this.add.image(c.x, c.y + 6, 'ep01:props:checkpoint-off').setOrigin(0.5, 1).setDepth(-1));
-      img.setScale(120 / img.width);
+      const img = this.own(this.add.image(c.x, c.y + 6, this.prop('cpOff')).setOrigin(0.5, 1).setDepth(-1));
+      img.setScale(this.art === 'ep01' ? 120 / img.width : 110 / img.height);
       this.checkpoints.set(c.id, img);
+    }
+    this.buildHeistEntities(z);
+  }
+
+  /** Entités des systèmes de l'épisode 2 (caméras, lasers, terminaux, panneaux, butin, dépôts, conduits). */
+  private buildHeistEntities(z: ZoneDef) {
+    for (const c of entitiesOf(z, 'camera')) {
+      const img = this.own(this.add.image(c.x, c.y, 'ep02:props:camera-normal').setOrigin(0.5, 0.35).setDepth(16));
+      img.setScale(72 / img.width).setFlipX(c.dir < 0);
+      this.cameraProps.set(c.id, img);
+    }
+    for (const l of entitiesOf(z, 'laser')) {
+      const vertical = l.h >= l.w;
+      const beam = this.own(this.add.rectangle(l.x - 4, l.y, l.w + 8, l.h, 0xff2a3a, 0.35).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(z.dark ? 43 : 14));
+      const core = this.own(this.add.rectangle(l.x + l.w / 2 - 2, l.y, 4, l.h, 0xffd0d4, 0.95).setOrigin(0, 0).setDepth(z.dark ? 43 : 14));
+      if (!vertical) { beam.setPosition(l.x, l.y - 4).setSize(l.w, l.h + 8); core.setPosition(l.x, l.y + l.h / 2 - 2).setSize(l.w, 4); }
+      const emit: Phaser.GameObjects.Image[] = [];
+      const ends = vertical ? [[l.x + l.w / 2, l.y, 90], [l.x + l.w / 2, l.y + l.h, -90]] : [[l.x, l.y + l.h / 2, 0], [l.x + l.w, l.y + l.h / 2, 180]];
+      for (const [ex, ey, ang] of ends) {
+        const e = this.own(this.add.image(ex, ey, 'ep02:props:laser-on').setDepth(14).setAngle(ang));
+        e.setScale(34 / e.width);
+        emit.push(e);
+      }
+      this.lasers.set(l.id, { def: l, beam, core, emit });
+    }
+    for (const t of entitiesOf(z, 'terminal')) {
+      const img = this.own(this.add.image(t.x, t.y + 2, 'ep02:props:panel-off').setOrigin(0.5, 1).setDepth(5));
+      img.setScale(70 / img.width);
+      this.terminals.set(t.id, img);
+    }
+    for (const pn of entitiesOf(z, 'panel')) {
+      const img = this.own(this.add.image(pn.x, pn.y + 2, 'ep02:props:panel-off').setOrigin(0.5, 1).setDepth(5).setTint(0xffc27a));
+      img.setScale(60 / img.width);
+      const bar = this.own(this.add.graphics().setDepth(6));
+      // éclair : distingue un panneau de sécurité (à activer ensemble) d'un terminal à pirater
+      this.own(this.add.text(pn.x, pn.y - 62, '⚡', { fontSize: '22px' }).setOrigin(0.5, 1).setDepth(6));
+      this.panels.set(pn.id, { def: pn, img, bar });
+    }
+    for (const d of entitiesOf(z, 'deposit')) {
+      const g = this.own(this.add.graphics().setDepth(3));
+      for (let px = d.x; px < d.x + d.w; px += 28) {
+        g.fillStyle(0xf5c542, 0.9).fillRect(px, d.y - 6, 14, 6);
+        g.fillStyle(0x1b1b22, 0.9).fillRect(px + 14, d.y - 6, 14, 6);
+      }
+      const glow = this.own(this.add.rectangle(d.x, d.y - 150, d.w, 144, 0xf5c542, 0.08).setOrigin(0, 0).setDepth(3));
+      this.tweens.add({ targets: glow, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
+      const label = this.own(this.add.text(d.x + d.w / 2, d.y - 170, '', {
+        fontFamily: 'Fredoka, system-ui', fontSize: '22px', color: '#ffe27a', stroke: '#1a0f2e', strokeThickness: 5,
+      }).setOrigin(0.5, 1).setDepth(44));
+      this.deposits.set(d.id, label);
+    }
+    for (const v of entitiesOf(z, 'vent')) {
+      const img = this.own(this.add.image(v.x, v.y + 2, 'ep02:props:vent-closed').setOrigin(0.5, 1).setDepth(3));
+      img.setScale(78 / img.width);
+      this.vents.set(v.id, img);
     }
   }
 
@@ -314,16 +479,23 @@ export class PlayScene extends Phaser.Scene {
     const z = this.zone;
 
     // interrupteurs et mécanismes
-    for (const [id, img] of this.plates) img.setTexture(st.switches.has(id) ? 'ep01:props:plate-on' : 'ep01:props:plate-off');
-    for (const [id, img] of this.levers) img.setTexture(st.switches.has(id) ? 'ep01:props:lever-on' : 'ep01:props:lever-off');
+    for (const [id, img] of this.plates) img.setTexture(this.prop(st.switches.has(id) ? 'plateOn' : 'plateOff'));
+    for (const [id, img] of this.levers) img.setTexture(this.prop(st.switches.has(id) ? 'leverOn' : 'leverOff'));
     for (const [id, b] of this.braziers) {
       const lit = st.switches.has(id);
       b.on.setVisible(lit); b.off.setVisible(!lit); b.glow.setVisible(lit); b.embers.emitting = lit;
     }
-    for (const [id, img] of this.checkpoints) img.setTexture(st.cp === id ? 'ep01:props:checkpoint-on' : 'ep01:props:checkpoint-off');
+    for (const [id, img] of this.checkpoints) img.setTexture(this.prop(st.cp === id ? 'cpOn' : 'cpOff'));
     for (const [id, img] of this.gates) {
       const g = z.entities.find((e) => e.id === id) as Ent<'gate'>;
       const open = (st.gates[id] ?? 0) / 100;
+      if (img.getData('door')) {
+        // porte blindée : elle s'ouvre (image ouverte) au lieu de coulisser
+        const tex = this.prop(open > 0.5 ? 'doorOpen' : 'doorClosed');
+        if (img.texture.key !== tex) img.setTexture(tex).setDisplaySize(open > 0.5 ? g.w + 60 : g.w + 14, g.h);
+        img.setAlpha(open > 0.5 ? 0.85 : 1);
+        continue;
+      }
       img.y = g.y - g.h * open;
       img.setCrop(0, (img.height) * open, img.width, img.height * (1 - open));
     }
@@ -352,13 +524,15 @@ export class PlayScene extends Phaser.Scene {
     }
     if (this.exitSprite && z.exit.kind === 'door') {
       const anyNear = st.players.some((p) => p.status === 'alive' && p.x > z.exit.x - 200);
-      this.exitSprite.setTexture(anyNear ? 'ep01:props:door-open' : 'ep01:props:door-closed');
+      this.exitSprite.setTexture(this.prop(anyNear ? 'doorOpen' : 'doorClosed'));
     }
 
     this.syncCrates(st);
     this.syncTorches(st);
+    this.syncHeist(st);
     this.syncEnemies(st);
     this.syncPlayers(st);
+    this.drawCones(st);
     this.syncChase(st);
     this.syncCamera(st);
     this.drawDarkness(st);
@@ -370,7 +544,7 @@ export class PlayScene extends Phaser.Scene {
       seen.add(c.id);
       let img = this.crates.get(c.id);
       if (!img) {
-        img = this.own(this.add.image(0, 0, 'ep01:props:crate').setOrigin(0, 0).setDepth(8));
+        img = this.own(this.add.image(0, 0, this.prop('crate')).setOrigin(0, 0).setDepth(8));
         img.setDisplaySize(CRATE_SIZE + 6, CRATE_SIZE + 6);
         this.crates.set(c.id, img);
       }
@@ -404,8 +578,9 @@ export class PlayScene extends Phaser.Scene {
       const type = (this.zone.entities.find((x) => x.id === e.id) as Ent<'enemy'> | undefined)?.type ?? 'skeleton';
       const stats = ENEMY_STATS[type];
       let s = this.enemies.get(e.id);
+      const entry = this.manifest.enemies[type];
+      if (!entry) continue; // ex. police : représentée par les gyrophares de la poursuite
       if (!s) {
-        const entry = this.manifest.enemies[type];
         s = this.own(this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, entry.footY / entry.frameHeight).setDepth(type === 'ice-king' ? 27 : 18));
         if (type === 'ice-king') s.setScale(1.6);
         this.enemies.set(e.id, s);
@@ -414,16 +589,157 @@ export class PlayScene extends Phaser.Scene {
       s.setFlipX(e.dir < 0);
       const anim = `${type}-${e.alive ? (e.anim === 'attack' ? 'attack' : e.anim === 'idle' ? 'idle' : 'walk') : 'die'}`;
       if (s.anims.currentAnim?.key !== anim) s.play(anim);
+      // ennemis à pose unique (épisode 2) : la marche est suggérée par un balancement en code
+      if (entry.anims.walk?.length === 1 && e.alive) {
+        const t = this.time.now / 1000 + e.x * 0.01;
+        if (stats.flying) { s.y += Math.sin(t * 3) * 6; s.setAngle(Math.sin(t * 2) * 3); }
+        else if (e.anim !== 'idle') { s.y -= Math.abs(Math.sin(t * (type === 'dog' ? 14 : 9))) * (type === 'dog' ? 5 : 3); s.setAngle(Math.sin(t * 9) * 2.5); }
+        else s.setAngle(0);
+      } else s.setAngle(0);
+      // point d'exclamation au-dessus d'un ennemi qui repère quelqu'un
+      const seeing = (st.sys.detection as { see?: string[] } | undefined)?.see?.includes(e.id) ?? false;
+      let mark = this.marks.get(e.id);
+      if (seeing && !mark) {
+        mark = this.own(this.add.text(0, 0, '!', { fontFamily: 'Fredoka, system-ui', fontSize: '34px', color: '#ff4040', stroke: '#1a0f2e', strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(44));
+        this.marks.set(e.id, mark);
+      }
+      if (mark) { mark.setVisible(seeing && e.alive); mark.setPosition(e.x + stats.w / 2, e.y - 14 + Math.sin(this.time.now / 80) * 3); }
       if (type === 'ice-king') s.setVisible(st.chase !== null);
     }
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
+  }
+
+  /** État des systèmes de l'épisode : caméras, lasers, terminaux, panneaux, butin, dépôts, conduits. */
+  private syncHeist(st: RState) {
+    const sys = st.sys as {
+      detection?: { cam: [string, number][]; see: string[] };
+      hacking?: { runs: [string, string, string, number, number][]; holds: [string, number][] };
+      panels?: [string, number][];
+      loot?: { it: [string, number, number, string, number][]; dep: [string, number, number][] };
+    };
+    const see = new Set(sys.detection?.see ?? []);
+    for (const [id, img] of this.cameraProps) {
+      const c = this.zone.entities.find((e) => e.id === id) as Ent<'camera'>;
+      const off = c.off && evalCondition(c.off, st.switches);
+      img.setTexture(see.has(id) ? 'ep02:props:camera-alert' : 'ep02:props:camera-normal').setAlpha(off ? 0.55 : 1);
+    }
+    for (const v of this.lasers.values()) {
+      const on = laserActive(v.def, st.tick, st.switches);
+      const warn = !on && v.def.period ? ((st.tick + (v.def.offset ?? 0)) % v.def.period) > v.def.period - 20 : false;
+      v.beam.setVisible(on || warn).setAlpha(on ? 0.32 + Math.sin(this.time.now / 40) * 0.08 : 0.12);
+      v.core.setVisible(on);
+      for (const e of v.emit) e.setTexture(on ? 'ep02:props:laser-on' : 'ep02:props:laser-off');
+    }
+    const holds = new Map(sys.hacking?.holds ?? []);
+    for (const [id, img] of this.terminals) {
+      const open = st.switches.has(id);
+      img.setTexture(open ? 'ep02:props:panel-on' : 'ep02:props:panel-off');
+      // terminal temporisé : clignote quand il va se refermer
+      const h = holds.get(id);
+      img.setAlpha(h !== undefined && h < 180 && Math.floor(this.time.now / 150) % 2 ? 0.55 : 1);
+    }
+    const timers = new Map(sys.panels ?? []);
+    for (const [id, v] of this.panels) {
+      const synced = st.switches.has(v.def.group);
+      const on = synced || st.switches.has(id);
+      v.img.setTexture(on ? 'ep02:props:panel-on' : 'ep02:props:panel-off').setTint(synced ? 0xffffff : on ? 0xaaffaa : 0xffc27a);
+      v.bar.clear();
+      const t = timers.get(id);
+      if (t !== undefined && !synced) {
+        const n = Math.max(1, st.players.filter((p) => p.status !== 'away').length);
+        const frac = Math.min(1, t / (v.def.window * (n === 1 ? 3 : 1)));
+        v.bar.fillStyle(0x000000, 0.5).fillRect(v.def.x - 30, v.def.y - 92, 60, 7);
+        v.bar.fillStyle(frac > 0.35 ? 0x6dff9b : 0xff5050, 1).fillRect(v.def.x - 30, v.def.y - 92, 60 * frac, 7);
+      }
+      v.img.setAlpha((v.def.minPlayers ?? 1) > st.players.filter((p) => p.status !== 'away').length ? 0.35 : 1);
+    }
+    // butin : position du serveur ; celui que je porte suit ma position prédite
+    const me = st.players.find((p) => p.isMe);
+    const seenLoot = new Set<string>();
+    for (const [id, x, y, holder, dep] of sys.loot?.it ?? []) {
+      seenLoot.add(id);
+      let img = this.loot.get(id);
+      const def = this.zone.entities.find((e) => e.id === id) as Ent<'loot'> | undefined;
+      const [key, w] = LOOT_IMG[def?.type ?? 'bag'];
+      if (!img) { img = this.own(this.add.image(0, 0, key).setOrigin(0.5, 1)); img.setScale(w / img.width); this.loot.set(id, img); }
+      const carrier = holder ? st.players.find((p) => p.id === holder) : null;
+      if (carrier) img.setPosition(carrier.x + PLAYER_W / 2 - carrier.facing * 10, carrier.y + 18 + 36).setDepth(carrier.isMe ? 23 : 21);
+      else img.setPosition(x + 22, y + 36).setDepth(dep ? 4 : 7);
+      img.setVisible(!(carrier && carrier.hidden && !carrier.isMe));
+      img.setAngle(carrier ? Math.sin(this.time.now / 120) * 4 : 0);
+      if (!carrier && !dep && me && Math.abs(me.x - x) < 90) img.setTint(0xfff3b0); else img.clearTint();
+    }
+    for (const [id, img] of this.loot) if (!seenLoot.has(id)) { img.destroy(); this.loot.delete(id); }
+    for (const [id, count, need] of sys.loot?.dep ?? []) {
+      const label = this.deposits.get(id);
+      if (label) label.setText(count >= need ? 'Butin sécurisé ✓' : `Butin : ${count} / ${need}`).setColor(count >= need ? '#6dff9b' : '#ffe27a');
+    }
+    for (const [id, img] of this.vents) {
+      const v = this.zone.entities.find((e) => e.id === id) as Ent<'vent'>;
+      const near = st.players.some((p) => p.status === 'alive' && Math.abs(p.x + PLAYER_W / 2 - v.x) < 70 && Math.abs(p.y + PLAYER_H - v.y) < 60);
+      img.setTexture(near ? 'ep02:props:vent-open' : 'ep02:props:vent-closed');
+    }
+  }
+
+  /** Rayon depuis (x, y) dans la direction `a` (radians), arrêté par le premier mur plein. */
+  private ray(x: number, y: number, a: number, range: number) {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    let d = 0;
+    for (; d < range; d += 12) {
+      const px = x + dx * d, py = y + dy * d;
+      if (py > this.zone.height || this.occluders.some((r) => px > r.x && px < r.x + r.w && py > r.y && py < r.y + r.h)) break;
+    }
+    return { x: x + dx * Math.min(d, range), y: y + dy * Math.min(d, range) };
+  }
+  private fan(g: Phaser.GameObjects.Graphics, x: number, y: number, center: number, half: number, range: number, color: number, alpha: number) {
+    const pts: { x: number; y: number }[] = [{ x, y }];
+    const n = 10;
+    for (let i = 0; i <= n; i++) pts.push(this.ray(x, y, center - half + (2 * half * i) / n, range));
+    g.fillStyle(color, alpha).fillPoints(pts, true);
+  }
+
+  /** Cônes de vision : caméras (angle diffusé par le serveur), lampes des gardes, faisceaux des drones. */
+  private drawCones(st: RState) {
+    const g = this.cones;
+    if (!g) return;
+    g.clear();
+    const det = st.sys.detection as { cam: [string, number][]; see: string[] } | undefined;
+    const see = new Set(det?.see ?? []);
+    const angles = new Map(det?.cam ?? []);
+    const tier = alertTier((st.sys.alert as { lv?: number } | undefined)?.lv ?? 0);
+    const D = Math.PI / 180;
+    const dim = this.zone.dark ? 0.6 : 1; // dans le noir, le cône est dessiné au-dessus de l'obscurité : plus discret
+    for (const c of entitiesOf(this.zone, 'camera')) {
+      if (c.off && evalCondition(c.off, st.switches)) continue;
+      const a = (angles.get(c.id) ?? c.angle) * D;
+      const center = c.dir > 0 ? a : Math.PI - a;
+      this.fan(g, c.x, c.y, center, CAMERA_HALF_ANGLE * D, c.range, see.has(c.id) ? 0xff2a2a : 0xffe680, (see.has(c.id) ? 0.34 : 0.2) * dim);
+    }
+    for (const e of st.enemies) {
+      if (!e.alive) continue;
+      const type = (this.zone.entities.find((x) => x.id === e.id) as Ent<'enemy'> | undefined)?.type;
+      const stats = type ? ENEMY_STATS[type] : null;
+      if (!stats) continue;
+      const ex = e.x + stats.w / 2;
+      if (type === 'guard') {
+        const range = tier >= 2 ? GUARD_SIGHT.rangeAlert : GUARD_SIGHT.range;
+        this.fan(g, ex + e.dir * 10, e.y + 24, e.dir > 0 ? 0.12 : Math.PI - 0.12, GUARD_SIGHT.halfAngle * D, range, see.has(e.id) ? 0xff3030 : 0xfff2a0, see.has(e.id) ? 0.3 : 0.16);
+      } else if (type === 'drone') {
+        const top = e.y + stats.h;
+        const l = this.ray(ex - DRONE_LIGHT.halfWidth, top, Math.PI / 2, DRONE_LIGHT.depth);
+        const r = this.ray(ex + DRONE_LIGHT.halfWidth, top, Math.PI / 2, DRONE_LIGHT.depth);
+        g.fillStyle(see.has(e.id) ? 0xff3030 : 0x9fe8ff, see.has(e.id) ? 0.3 : 0.16)
+          .fillPoints([{ x: ex - 14, y: top }, { x: ex + 14, y: top }, r, l], true);
+      }
+    }
   }
 
   private playerView(p: RPlayer): PlayerView {
     let v = this.players.get(p.id);
     if (v && v.avatar === p.avatar) return v;
     v?.root.destroy();
-    const entry = this.manifest.characters[p.avatar];
+    // tenue de l'épisode si elle existe (même héros, vêtements différents), sinon tenue de base
+    const entry = skinEntry(this.manifest, p.avatar, this.ctrl.episode.skin);
     const sprite = this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, entry.footY / entry.frameHeight);
     const torch = this.add.image(14, -50, 'ep01:props:torch-on').setOrigin(0.5, 1).setVisible(false);
     torch.setScale(40 / torch.width);
@@ -453,11 +769,17 @@ export class PlayScene extends Phaser.Scene {
       // décale les pseudos des joueurs proches pour qu'ils restent lisibles
       const close = st.players.filter((o) => o.id !== p.id && o.status === 'alive' && Math.abs(o.x - p.x) < 70 && o.slot < p.slot).length;
       v.tag.y = -112 - close * 18;
-      let anim = `${p.avatar}-${p.anim}`;
-      if (p.anim === 'carry' && Math.abs(p.vx) < 15) anim = `${p.avatar}-carry`;
+      const owner = skinOwner(this.manifest, p.avatar, this.ctrl.episode.skin);
+      let anim = `${owner}-${p.anim}`;
+      if (!this.anims.exists(anim)) anim = `${owner}-idle`;
       if (v.anim !== anim) { v.sprite.play(anim); v.anim = anim; }
+      // dans un conduit : invisible pour les autres, silhouette pour soi ; accroupi : tassé
+      const inVent = p.busy && p.hidden && p.anim !== 'hack';
+      if (inVent && !p.isMe) { v.root.setVisible(false); continue; }
+      v.sprite.setScale(1, p.anim === 'crouch' ? 0.8 : 1);
       if (p.anim === 'carry') v.sprite.anims.timeScale = Math.abs(p.vx) < 15 ? 0 : 1; else v.sprite.anims.timeScale = 1;
-      v.sprite.setAlpha(p.invul ? (Math.floor(this.time.now / 90) % 2 ? 0.45 : 1) : 1);
+      v.sprite.setAlpha(inVent ? 0.25 : p.hidden ? 0.5 : p.invul ? (Math.floor(this.time.now / 90) % 2 ? 0.45 : 1) : 1);
+      v.tag.setAlpha(p.hidden ? 0.5 : 1);
       // le froid bleuit le personnage
       const cold = this.zone.cold ? Math.max(0, 1 - p.warmth / 60) : 0;
       if (cold > 0.05) v.sprite.setTint(Phaser.Display.Color.GetColor(255 - 90 * cold, 255 - 40 * cold, 255)); else v.sprite.clearTint();
@@ -477,6 +799,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private syncChase(st: RState) {
+    if (this.police) {
+      const on = st.chase !== null;
+      this.police.setVisible(on); this.chaseBody!.setVisible(on);
+      if (on) { this.police.x = st.chase! + 30; this.chaseBody!.x = st.chase! - 10; }
+      return;
+    }
     if (!this.chaseWall) return;
     const on = st.chase !== null;
     this.chaseWall.setVisible(on);
@@ -545,11 +873,23 @@ export class PlayScene extends Phaser.Scene {
       case 'wipe': shake(500, 0.01); break;
       case 'victory': sfx.victory(); this.fxEmbers?.explode(80, px || this.zone.exit.x + 100, py || this.zone.exit.y); break;
       case 'freeze': if (isMe) { sfx.freeze(); this.cameras.main.flash(150, 150, 200, 255); } break;
+      // épisode 2
+      case 'spotted': sfx.spotted(); this.floatText(e.x ?? px, (e.y ?? py) - 30, 'Repéré !', '#ff6060'); break;
+      case 'alarm': sfx.alarm(); shake(700, 0.01); this.cameras.main.flash(300, 255, 30, 30); this.floatText(this.cameras.main.midPoint.x, this.cameras.main.midPoint.y - 120, 'ALARME !', '#ff4040'); break;
+      case 'laser': sfx.laser(); if (isMe) this.cameras.main.flash(120, 255, 40, 60); break;
+      case 'hack': if (isMe) sfx.key(); break;
+      case 'hackfail': sfx.error(); if (isMe) shake(160, 0.006); break;
+      case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;
+      case 'panel': sfx.lever(); break;
+      case 'sync': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Panneaux synchronisés !', '#6dff9b'); break;
+      case 'deposit': sfx.deposit(); this.floatText(e.x ?? px, (e.y ?? py) - 120, '+1', '#ffe27a'); break;
+      case 'vent': if (e.e === 'full') { if (isMe) this.floatText(px, py - 130, 'Trop chargé !', '#ffb36b'); } else sfx.vent(); break;
+      case 'bark': sfx.bark(); this.floatText(e.x ?? px, (e.y ?? py) - 20, 'Ouaf !', '#ffb36b'); break;
     }
   }
 
-  private floatText(x: number, y: number, text: string) {
-    const t = this.own(this.add.text(x, y, text, { fontFamily: 'Fredoka, system-ui', fontSize: '26px', color: '#ffe27a', stroke: '#2a1146', strokeThickness: 6 }).setOrigin(0.5).setDepth(50));
+  private floatText(x: number, y: number, text: string, color = '#ffe27a') {
+    const t = this.own(this.add.text(x, y, text, { fontFamily: 'Fredoka, system-ui', fontSize: '26px', color, stroke: '#2a1146', strokeThickness: 6 }).setOrigin(0.5).setDepth(50));
     this.tweens.add({ targets: t, y: y - 60, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
   }
 }

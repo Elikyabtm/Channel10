@@ -5,6 +5,8 @@ export interface Manifest {
   characters: Record<string, AnimEntry>;
   enemies: Record<string, AnimEntry>;
   images: Record<string, { path: string; w: number; h: number }>;
+  /** Tenues par épisode : skins[skin][personnage] (mêmes héros, vêtements et accessoires différents). */
+  skins?: Record<string, Record<string, AnimEntry>>;
 }
 export interface AnimEntry { frameWidth: number; frameHeight: number; footY: number; validated: boolean; anims: Record<string, string[]> }
 
@@ -13,8 +15,27 @@ export const ASSET_BASE = '/assets/';
 /** Clé de texture d'une image de cadre d'animation. */
 export const frameKey = (owner: string, file: string) => `${owner}:${file.replace('.png', '')}`;
 
-export function queueAssets(scene: Phaser.Scene, m: Manifest) {
-  for (const [k, v] of Object.entries(m.images)) scene.load.image(k, ASSET_BASE + v.path);
+/** Propriétaire des cadres d'un héros dans une tenue d'épisode (« aya@ep02 »), ou tenue de base. */
+export const skinOwner = (m: Manifest, avatar: string, skin?: string) => (skin && m.skins?.[skin]?.[avatar] ? `${avatar}@${skin}` : avatar);
+/** Entrée d'animation d'un héros (tenue d'épisode si elle existe). */
+export const skinEntry = (m: Manifest, avatar: string, skin?: string): AnimEntry =>
+  (skin && m.skins?.[skin]?.[avatar]) || m.characters[avatar];
+
+/**
+ * Charge les images utiles à l'épisode : décors de son habillage (`art`), images communes de l'épisode 1
+ * (replis), tenues de l'épisode (`skin`). Les fonds des autres épisodes ne sont pas téléchargés.
+ */
+export function queueAssets(scene: Phaser.Scene, m: Manifest, art = 'ep01', skin?: string) {
+  for (const [k, v] of Object.entries(m.images)) {
+    const [owner, group] = k.split(':');
+    if (owner !== art && (owner !== 'ep01' || group === 'backgrounds')) continue;
+    scene.load.image(k, ASSET_BASE + v.path);
+  }
+  if (skin && m.skins?.[skin]) {
+    for (const [c, e] of Object.entries(m.skins[skin])) {
+      for (const files of Object.values(e.anims)) for (const f of files) scene.load.image(frameKey(`${c}@${skin}`, f), `${ASSET_BASE}characters/${c}/${skin}/${f}`);
+    }
+  }
   for (const [c, e] of Object.entries(m.characters)) {
     for (const files of Object.values(e.anims)) for (const f of files) scene.load.image(frameKey(c, f), `${ASSET_BASE}characters/${c}/${f}`);
   }
@@ -42,6 +63,29 @@ export function createAnimations(scene: Phaser.Scene, m: Manifest) {
     mk(`${c}-down`, c, a.down, 8, 0);
     mk(`${c}-hurt`, c, a.down?.slice(0, 1), 1, 0);
     mk(`${c}-cheer`, c, a.cheer, 8);
+    mk(`${c}-hack`, c, a.lever?.slice(0, 1) ?? a.walk.slice(0, 1), 1, 0);
+    mk(`${c}-crouch`, c, a.walk.slice(0, 1), 1, 0);
+  }
+  // tenues d'épisode : seules marche, course, saut et attente existent ; les autres poses reprennent ces cadres
+  for (const [skin, chars] of Object.entries(m.skins ?? {})) {
+    for (const [c, e] of Object.entries(chars)) {
+      const o = `${c}@${skin}`, a = e.anims;
+      if (!scene.textures.exists(frameKey(o, (a.idle ?? a.walk)[0]))) continue; // tenue non chargée (autre épisode)
+      const idle = a.idle ?? a.walk.slice(0, 1);
+      mk(`${o}-idle`, o, idle, 3);
+      mk(`${o}-walk`, o, a.walk, 8);
+      mk(`${o}-run`, o, a.run ?? a.walk, 12);
+      mk(`${o}-jump`, o, a.jump?.slice(0, 3), 10, 0);
+      mk(`${o}-fall`, o, a.fall ?? a.jump?.slice(-1), 6);
+      mk(`${o}-climb`, o, a.climb ?? a.walk, 5);
+      mk(`${o}-carry`, o, a.carry ?? a.walk, 6);
+      mk(`${o}-lever`, o, a.lever ?? idle.slice(0, 1), 10, 0);
+      mk(`${o}-down`, o, a.down ?? idle.slice(0, 1), 8, 0);
+      mk(`${o}-hurt`, o, a.down?.slice(0, 1) ?? idle.slice(0, 1), 1, 0);
+      mk(`${o}-cheer`, o, a.cheer ?? a.jump ?? idle, 8);
+      mk(`${o}-hack`, o, a.hack ?? idle, 4);
+      mk(`${o}-crouch`, o, a.crouch ?? idle.slice(0, 1), 1, 0);
+    }
   }
   for (const [c, e] of Object.entries(m.enemies)) {
     const a = e.anims;
@@ -70,6 +114,8 @@ export function createProceduralTextures(scene: Phaser.Scene) {
   radial('light', 512, [[0, 'rgba(0,0,0,1)'], [0.55, 'rgba(0,0,0,0.85)'], [1, 'rgba(0,0,0,0)']]);
   radial('flake', 16, [[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,0.7)'], [1, 'rgba(255,255,255,0)']]);
   radial('ember', 12, [[0, 'rgba(255,240,180,1)'], [0.6, 'rgba(255,150,40,0.8)'], [1, 'rgba(255,90,0,0)']]);
+  radial('glow-red', 256, [[0, 'rgba(255,60,60,0.95)'], [0.4, 'rgba(255,30,30,0.35)'], [1, 'rgba(255,0,0,0)']]);
+  radial('glow-blue', 256, [[0, 'rgba(80,140,255,0.95)'], [0.4, 'rgba(40,90,255,0.35)'], [1, 'rgba(0,40,255,0)']]);
   radial('dust', 24, [[0, 'rgba(235,240,255,0.9)'], [1, 'rgba(235,240,255,0)']]);
 
   if (!tx.exists('shard')) {

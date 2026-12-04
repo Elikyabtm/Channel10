@@ -40,7 +40,7 @@ function arrival(): ZoneDef {
       { kind: 'vent', id: 'v1', x: 2820, y: FLOOR, to: 'v2' },
       { kind: 'vent', id: 'v2', x: 3420, y: FLOOR, to: 'v1' },
     )
-    .hint('h1', 0, 700, "Bienvenue au braquage ! Le cône rouge de la caméra fait monter l'alerte : passez quand elle regarde ailleurs.")
+    .hint('h1', 0, 700, "Bienvenue au braquage ! Être dans le cône de la caméra (il rougit) fait monter l'alerte : passez quand elle regarde ailleurs.")
     .hint('h2', 1500, 400, 'Accroupi (S / ↓) et immobile derrière les palettes : invisible. Laissez passer le garde…')
     .hint('h3', 1950, 600, '… ou sautez-lui sur la tête par derrière : sa lampe n\'éclaire que devant lui.')
     .hint('h4', 2650, 420, 'E au terminal : piratez en tapant les flèches affichées. Une erreur fait monter l\'alerte.')

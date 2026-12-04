@@ -275,6 +275,36 @@ describe('partie solo', () => {
     expect(progress.get('profile-solo-0003').fragments).toEqual([1]);
     await solo.room.leave();
   });
+
+  it('épisode 2 : verrouillé tant que l\'épisode 1 n\'est pas terminé, puis jouable avec ses systèmes', async () => {
+    const fresh = probe(await new Client(url).create('channel10', { name: 'Neuf', profileId: 'profile-solo-0004', solo: true }));
+    await until(() => fresh.lobby);
+    fresh.room.send(MSG.episode, 2);
+    await until(() => fresh.errors.length > 0);
+    expect(fresh.errors[0]).toMatch(/Terminez/);
+    expect(fresh.lobby!.episode).toBe(1);
+    await fresh.room.leave();
+
+    // profile-solo-0003 a gagné l'épisode 1 dans le test précédent
+    const vet = probe(await new Client(url).create('channel10', { name: 'Vétéran', profileId: 'profile-solo-0003', solo: true }));
+    await until(() => vet.lobby);
+    vet.room.send(MSG.episode, 2);
+    await until(() => vet.lobby!.episode === 2);
+    vet.room.send(MSG.start);
+    await until(() => vet.started && vet.snap);
+    expect(vet.errors).toEqual([]);
+    expect(vet.snap!.sys?.alert).toBeTruthy();
+    const room = matchMaker.getLocalRoomById(vet.room.roomId) as InstanceType<typeof GameRoom>;
+    const w = room.world!;
+    expect(w.episode.number).toBe(2);
+    w.loadZone(5);
+    const ex = w.zone.exit;
+    for (const p of w.players.values()) { p.x = ex.x + 60; p.y = ex.y + ex.h - 80; }
+    await until(() => vet.result, 3000);
+    expect(vet.result!.fragment).toBe(2);
+    expect(progress.get('profile-solo-0003').fragments).toEqual([1, 2]);
+    await vet.room.leave();
+  });
 });
 
 describe('robustesse réseau', () => {
