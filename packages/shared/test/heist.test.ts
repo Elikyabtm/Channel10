@@ -153,10 +153,10 @@ describe('détection et alerte', () => {
     expect(w.stats.wipes).toBe(1);
   });
 
-  it("l'alerte redescend avec le temps, sauf dans le coffre", () => {
+  it("l'alerte redescend avec le temps, sauf dans le coffre à plusieurs", () => {
     const a = world(1, 0).w; calm(a); alert(a).raise(50); run(a, 600);
     expect(alert(a).level).toBeLessThan(40);
-    const b = world(1, 4).w; calm(b); alert(b).raise(50); run(b, 600);
+    const b = world(2, 4).w; calm(b); alert(b).raise(50); run(b, 600);
     expect(alert(b).level).toBe(50);
   });
 });
@@ -252,8 +252,46 @@ describe('piratage', () => {
     const seq = w.system<HackingSystem>('hacking')!.runs.get('p0')!.seq;
     type(w, 'p0', [...seq].map((k) => KEY[k]));
     expect(w.switches.has('t1')).toBe(true);
+    // solo : ouvert deux fois plus longtemps
     run(w, t1.hold! + 5);
+    expect(w.switches.has('t1')).toBe(true);
+    run(w, t1.hold!);
     expect(w.switches.has('t1')).toBe(false);
+  });
+
+  it('coffre : séquences de 5 flèches à plusieurs, 4 en solo ; ouvert 15 s à plusieurs', () => {
+    for (const n of [1, 2]) {
+      const { w, p } = world(n, 4); calm(w);
+      const t1 = entitiesOf(w.zone, 'terminal').find((t) => t.id === 't1')!;
+      place(p(0), t1.x); run(w, 5);
+      type(w, 'p0', [BTN.interact]);
+      const seq = w.system<HackingSystem>('hacking')!.runs.get('p0')!.seq;
+      expect(seq.length).toBe(n === 1 ? 4 : 5);
+      type(w, 'p0', [...seq].map((k) => KEY[k]));
+      run(w, t1.hold! + 5);
+      expect(w.switches.has('t1')).toBe(n === 1);
+    }
+  });
+});
+
+describe('coffre en solo', () => {
+  it("l'alerte redescend lentement en solo, jamais à plusieurs", () => {
+    for (const n of [1, 2]) {
+      const { w } = world(n, 4); calm(w);
+      alert(w).raise(50);
+      run(w, 150 + 10 * TICK_RATE);
+      if (n === 1) expect(alert(w).level).toBeLessThan(25); // 6/s × 0,5 pendant 10 s
+      else expect(alert(w).level).toBe(50);
+    }
+  });
+
+  it('le poste radio avant les terminaux est hors de vue du garde et de la caméra', () => {
+    const { w, p } = world(1, 4);
+    const cp = entitiesOf(w.zone, 'checkpoint').find((c) => c.id === 'cp1b')!;
+    place(p(0), cp.x);
+    run(w, 20 * TICK_RATE); // une ronde complète du garde, plusieurs balayages de la caméra
+    expect(alert(w).level).toBe(0);
+    expect(w.activeCheckpoint).toBe('cp1b');
   });
 });
 

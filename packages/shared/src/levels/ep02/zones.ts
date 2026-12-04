@@ -197,8 +197,11 @@ function vault(): ZoneDef {
     .block(4700, 0, 100, 680, 'metal')
     .add(
       { kind: 'checkpoint', id: 'cp1', x: 500, y: FLOOR },
-      { kind: 'enemy', id: 'g1', type: 'guard', x: 1700, y: FLOOR, minX: 950, maxX: 1800 },
+      { kind: 'enemy', id: 'g1', type: 'guard', x: 1500, y: FLOOR, minX: 950, maxX: 1650 },
       { kind: 'hide', id: 'hd1', x: 1000, y: FLOOR, w: 150 },
+      // poste radio juste avant les terminaux : une alarme ne renvoie plus au tout début du coffre
+      // (hors de portée de la lampe du garde et sous l'angle mort de la caméra)
+      { kind: 'checkpoint', id: 'cp1b', x: 1940, y: FLOOR },
       { kind: 'camera', id: 'c1', x: 1950, y: 420, dir: 1, angle: 35, sweep: 20, period: 300, range: 560 },
       // la porte du coffre ne s'ouvre que si les deux terminaux sont ouverts en même temps (15 s chacun)
       { kind: 'terminal', id: 't1', x: 2150, y: FLOOR, length: 5, hold: 900 },
@@ -225,8 +228,9 @@ function vault(): ZoneDef {
     )
     .plat(3250, 640, 120, 'catwalk')
     .hint('h1', 0, 800, "Ici l'alerte ne redescend jamais : chaque erreur compte.")
+    .soloHint('h1', "Ici l'alerte redescend très lentement : évitez la lampe du garde et la caméra.")
     .hint('h2', 1950, 900, 'Les deux terminaux restent ouverts 15 s : piratez-les ensemble pour ouvrir le coffre.', 0, 1080)
-    .soloHint('h2', 'Piratez un terminal puis l\'autre : chacun reste ouvert 15 s. Ensuite, le verrou (E) bloque la porte.')
+    .soloHint('h2', 'Piratez un terminal puis l\'autre : en solo, chacun reste ouvert 30 s. Ensuite, le verrou (E) bloque la porte.')
     .hint('h3', 3150, 400, 'Verrou : E pour bloquer la porte ouverte. Puis tous les panneaux en même temps pour couper les lasers.')
     .hint('h4', 3700, 700, "Lingots très lourds ! Un par joueur jusqu'au monte-charge. Le garde ne vous laissera pas faire…")
     .decor(

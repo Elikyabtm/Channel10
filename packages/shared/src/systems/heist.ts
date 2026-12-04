@@ -8,7 +8,7 @@ import { overlaps, stepBody } from '../physics';
 import { BTN, type EntityDef, type LootType, type PlayerState } from '../types';
 import { buildCollider, entitiesOf, type World } from '../world';
 import {
-  ALERT, ALERT_RATE, DOG_SMELL, DRONE_LIGHT, GUARD_SIGHT, alertTier, depositNeed, hackSequence, hackTimeLimit,
+  ALERT, ALERT_RATE, DOG_SMELL, DRONE_LIGHT, GUARD_SIGHT, alertDecayFactor, alertTier, depositNeed, hackHold, hackLength, hackSequence, hackTimeLimit,
   inCameraCone, laserActive, lineOfSight, playerEye, type HackKey,
 } from './rules';
 import type { EpisodeSystem } from './types';
@@ -50,7 +50,7 @@ export class AlertSystem implements EpisodeSystem {
   step() {
     if (this.alarm) { this.level = ALERT.max; return; }
     this.quiet++;
-    const decay = this.w.zone.alertDecay ?? 1;
+    const decay = alertDecayFactor(this.w.zone.alertDecay, this.w.solo);
     if (this.quiet > ALERT.decayDelay && decay > 0) this.level = Math.max(this.floor, this.level - (ALERT.decay * decay) / TICK_RATE);
   }
 
@@ -195,7 +195,8 @@ export class HackingSystem implements EpisodeSystem {
     if (!t || p.carrying || this.w.switches.has(t.id)) return false;
     if ([...this.runs.values()].some((r) => r.term === t.id)) return false; // un seul pirate par terminal
     const attempt = this.attempts.get(t.id) ?? 0;
-    this.runs.set(p.id, { term: t.id, seq: hackSequence(t.id, attempt, t.length), progress: 0, timer: hackTimeLimit(t.length, this.w.solo) });
+    const len = hackLength(t.length, this.w.solo);
+    this.runs.set(p.id, { term: t.id, seq: hackSequence(t.id, attempt, len), progress: 0, timer: hackTimeLimit(len, this.w.solo) });
     p.busy = 'hack:' + t.id; p.vx = 0;
     this.w.events.push({ t: 'hack', p: p.id, e: t.id });
     return true;
@@ -205,7 +206,8 @@ export class HackingSystem implements EpisodeSystem {
     const n = (this.attempts.get(r.term) ?? 0) + 1;
     this.attempts.set(r.term, n);
     const t = entitiesOf(this.w.zone, 'terminal').find((x) => x.id === r.term)!;
-    r.seq = hackSequence(r.term, n, t.length); r.progress = 0; r.timer = hackTimeLimit(t.length, this.w.solo);
+    const len = hackLength(t.length, this.w.solo);
+    r.seq = hackSequence(r.term, n, len); r.progress = 0; r.timer = hackTimeLimit(len, this.w.solo);
     this.w.events.push({ t: 'hackfail', p: p.id, e: r.term });
     this.w.system<AlertSystem>('alert')?.raise(ALERT.hackFail);
   }
@@ -224,7 +226,7 @@ export class HackingSystem implements EpisodeSystem {
       if (r.progress >= r.seq.length) {
         const t = entitiesOf(this.w.zone, 'terminal').find((x) => x.id === r.term)!;
         this.w.switches.add(r.term);
-        if (t.hold) this.holds.set(r.term, t.hold);
+        if (t.hold) this.holds.set(r.term, hackHold(t.hold, this.w.solo));
         this.w.events.push({ t: 'hacked', p: p.id, e: r.term, x: t.x, y: t.y });
         p.actionTimer = 20;
         this.stop(p.id);

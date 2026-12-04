@@ -8,7 +8,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **73 / 73** |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **76 / 76** |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase | `npm run test:e2e` | **13 / 13**, 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
@@ -144,6 +144,7 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 - détection : cône de caméra arrêté par les murs, lampe du garde seulement devant lui, faisceau du drone, flair du chien (même caché), cachettes ;
 - alerte : montée, paliers, baisse après un délai, pas de baisse dans le coffre ; alarme = retour au poste radio, acquis conservés, butin porté remis en place ;
 - lasers clignotants et coupés par dalle ou terminal ; piratage (bonne séquence, joueur immobilisé, erreur qui relance une séquence, séquences déterministes, terminal temporisé) ;
+- coffre en solo (après retour de test « trop dur ») : 4 flèches au lieu de 5, terminaux ouverts 30 s, alerte qui redescend à mi-vitesse ; à plusieurs, rien ne change ; le nouveau poste radio avant les terminaux est hors de vue du garde et de la caméra ;
 - panneaux synchronisés adaptés à l'effectif, fenêtre triplée en solo ; butin (ralentissement, dépôt adapté à l'effectif, pas de conduit chargé) ; conduits ; poursuite policière.
 
 **Parcours complets (`packages/shared/test/heist-playthrough.test.ts`)** : les six zones jouées avec de vraies entrées clavier, **en solo et à 2, 3 et 4 joueurs**, de l'arrivée au portail du tunnel, **sans aucune alarme**. Le pilote attend les caméras, contourne ou assomme les gardes, pirate les terminaux, synchronise les panneaux, porte le butin et passe les lasers clignotants.

@@ -45,12 +45,12 @@ Braquage d'une banque-imprimerie. Nouvel axe de difficulté : **ne pas être vu*
 2. **Le grand hall** : passerelle, garde et chien, caméra au-dessus des panneaux ; panneaux synchronisés (2 à 4 selon l'effectif).
 3. **La salle des lasers** (sombre) : lasers clignotants, caisse sur une dalle pour couper un laser, drone et cachettes, terminal long (5 flèches) sous une caméra.
 4. **L'imprimerie** : butin à rapporter au chariot (2 à 5 objets selon l'effectif), deux gardes, conduits, laser.
-5. **Le coffre** : l'alerte ne redescend plus ; deux terminaux temporisés à ouvrir ensemble, puis un verrou qui garde la porte ouverte, panneaux en hauteur, lingots à charger dans le monte-charge.
+5. **Le coffre** : l'alerte ne redescend plus (très lentement en solo) ; un poste radio juste avant les terminaux ; deux terminaux temporisés à ouvrir ensemble, puis un verrou qui garde la porte ouverte, panneaux en hauteur, lingots à charger dans le monte-charge.
 6. **La fuite** (tunnel, sombre) : l'alarme sonne, la police avance derrière l'équipe ; chiens, lasers, panneaux à activer en courant, portail.
 
 **Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque changent (`characters/<héros>/ep02`).
 
-**Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin réduit, temps de piratage allongé). Vérifié par un parcours complet automatisé, sans alarme.
+**Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
 
 ## Suite de la série
 Chaque épisode réutilise des systèmes existants et en ajoute de nouveaux (plan détaillé : `packages/shared/src/levels/roadmap.ts`). L'épisode 10 reprend les compétences des neuf autres, en plus difficile.

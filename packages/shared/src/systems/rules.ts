@@ -62,6 +62,15 @@ export function hackSequence(id: string, attempt: number, length: number): strin
   return out;
 }
 /** Temps alloué pour une séquence (ticks). */
+/** Solo : séquences longues raccourcies d'une flèche (5 → 4), personne pour pirater en parallèle. */
+export const hackLength = (length: number, solo: boolean) => (solo && length >= 4 ? length - 1 : length);
+/** Solo : un terminal temporisé reste ouvert deux fois plus longtemps (il faut courir seul à l'autre). */
+export const hackHold = (hold: number, solo: boolean) => (solo ? hold * 2 : hold);
+/** Baisse de l'alerte : une zone sans baisse (coffre) redescend quand même lentement en solo. */
+export const alertDecayFactor = (zoneDecay: number | undefined, solo: boolean) => {
+  const d = zoneDecay ?? 1;
+  return d === 0 && solo ? 0.5 : d;
+};
 export const hackTimeLimit = (length: number, solo: boolean) => Math.round((2.5 + length * (solo ? 0.9 : 0.75)) * 60);
 
 /* ----------------------------- détection ----------------------------- */
