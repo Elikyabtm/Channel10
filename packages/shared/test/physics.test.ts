@@ -74,6 +74,22 @@ describe('physique joueur', () => {
     expect(s.x).toBeCloseTo(20 - 17, 0); // recentré sur l'échelle
   });
 
+  it('correction de coin : un saut qui accroche une arête de quelques px continue de monter', () => {
+    // plafond dont l'arête droite dépasse de 6 px au-dessus du personnage
+    const lip: Collider = { solids: [...ground.solids, { x: -200, y: 330, w: 206, h: 20 }], platforms: [], ladders: [] };
+    const s = body(0);
+    let top = s.y;
+    sim(s, lip, 40, (t) => { top = Math.min(top, s.y); return t < 30 ? BTN.jump : 0; });
+    expect(top).toBeLessThan(330); // la tête dépasse le bas du plafond : le saut a continué à côté
+    expect(s.x).toBeGreaterThanOrEqual(6);
+    // sous un vrai plafond (plus large que la correction) : on se cogne toujours
+    const roof: Collider = { solids: [...ground.solids, { x: -200, y: 330, w: 230, h: 20 }], platforms: [], ladders: [] };
+    const r = body(0);
+    let rtop = r.y;
+    sim(r, roof, 40, (t) => { rtop = Math.min(rtop, r.y); return t < 30 ? BTN.jump : 0; });
+    expect(rtop).toBeGreaterThanOrEqual(350);
+  });
+
   it('vitesse horizontale bornée par la simulation (pas par le client)', () => {
     const s = body(0);
     sim(s, ground, 300, () => BTN.right | BTN.left | BTN.right);

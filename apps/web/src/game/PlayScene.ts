@@ -97,6 +97,16 @@ export class PlayScene extends Phaser.Scene {
   fxShards!: Phaser.GameObjects.Particles.ParticleEmitter;
   fxEmbers!: Phaser.GameObjects.Particles.ParticleEmitter;
   camTarget!: Phaser.GameObjects.Zone;
+  /* caméra suivie à la main : zone morte, anticipation lissée, lissage exponentiel (indépendant des FPS) */
+  private camFocus = { x: 0, y: 0 };
+  private camPos = { x: 0, y: 0 };
+  private camLook = 0;
+  /* sensations : tremblement par « trauma » (décroît en temps réel), étirement des personnages */
+  private trauma = 0;
+  private shakeT = 0;
+  private flashTimes: number[] = [];
+  private flashTint?: Phaser.GameObjects.Rectangle;
+  private squash = new Map<string, { sx: number; sy: number }>();
   zoneObjects: Phaser.GameObjects.GameObject[] = [];
   private evUnsub: (() => void) | null = null;
 
@@ -123,8 +133,6 @@ export class PlayScene extends Phaser.Scene {
     createProceduralTextures(this);
     this.prepareTerrainFrames();
     this.camTarget = this.add.zone(0, 0, 2, 2);
-    this.cameras.main.startFollow(this.camTarget, true, 0.12, 0.12);
-    this.cameras.main.setDeadzone(160, 120);
     this.cameras.main.setRoundPixels(false);
     const listener = (e: GameEvent, isMe: boolean) => this.onEvent(e, isMe);
     this.ctrl.eventListeners.add(listener);
@@ -235,7 +243,12 @@ export class PlayScene extends Phaser.Scene {
     const me = this.ctrl.me(this.ctrl.lastRenderState);
     const sp = me ? { x: me.x, y: me.y } : { x: z.spawns[0].x, y: z.spawns[0].y - 60 };
     this.camTarget.setPosition(sp.x, sp.y);
+    this.camFocus = { x: sp.x, y: sp.y };
+    this.camPos = { x: sp.x, y: sp.y };
+    this.camLook = 0;
+    this.trauma = 0;
     cam.centerOn(sp.x, sp.y);
+    this.flashTint = this.own(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0xffffff, 0).setOrigin(0, 0).setScrollFactor(0).setDepth(60));
     cam.fadeIn(450, 20, 8, 40);
   }
 
@@ -797,7 +810,16 @@ export class PlayScene extends Phaser.Scene {
       // dans un conduit : invisible pour les autres, silhouette pour soi ; accroupi : tassé
       const inVent = p.busy && p.hidden && p.anim !== 'hack';
       if (inVent && !p.isMe) { v.root.setVisible(false); continue; }
-      v.sprite.setScale(1, p.anim === 'crouch' ? 0.8 : 1);
+      // étirement / écrasement : revient vers 1 en ~0,15 s (temps réel)
+      const sq = this.squash.get(p.id);
+      let qx = 1, qy = 1;
+      if (sq) {
+        const k = 1 - Math.exp(-18 * Math.min(0.1, this.game.loop.rawDelta / 1000));
+        sq.sx += (1 - sq.sx) * k; sq.sy += (1 - sq.sy) * k;
+        if (Math.abs(sq.sx - 1) < 0.01 && Math.abs(sq.sy - 1) < 0.01) this.squash.delete(p.id);
+        else { qx = sq.sx; qy = sq.sy; }
+      }
+      v.sprite.setScale(qx, (p.anim === 'crouch' ? 0.8 : 1) * qy);
       if (p.anim === 'carry') v.sprite.anims.timeScale = Math.abs(p.vx) < 15 ? 0 : 1; else v.sprite.anims.timeScale = 1;
       v.sprite.setAlpha(inVent ? 0.25 : p.hidden ? 0.5 : p.invul ? (Math.floor(this.time.now / 90) % 2 ? 0.45 : 1) : 1);
       v.tag.setAlpha(p.hidden ? 0.5 : 1);
@@ -847,8 +869,55 @@ export class PlayScene extends Phaser.Scene {
       const mate = st.players.find((p) => !p.isMe && p.status === 'alive');
       if (mate) { tx = mate.x; ty = mate.y - 60; }
     }
-    this.camTarget.setPosition(tx + me.facing * 60, ty);
+    this.camTarget.setPosition(tx, ty);
+    // temps réel écoulé (s), borné pour ne pas sauter après un onglet en arrière-plan
+    const dt = Math.min(0.1, this.game.loop.rawDelta / 1000);
+    const k = (rate: number) => 1 - Math.exp(-rate * dt);
+    // anticipation : on regarde devant soi, sans à-coup quand on se retourne
+    this.camLook += (me.facing * 60 - this.camLook) * k(4);
+    // zone morte (160 × 120) : le cadrage ne bouge que si la cible en sort
+    const DZ_X = 80, DZ_Y = 60;
+    const gx = tx + this.camLook, gy = ty;
+    const ox = gx - this.camFocus.x, oy = gy - this.camFocus.y;
+    if (Math.abs(ox) > DZ_X) this.camFocus.x += ox - Math.sign(ox) * DZ_X;
+    if (Math.abs(oy) > DZ_Y) this.camFocus.y += oy - Math.sign(oy) * DZ_Y;
+    this.camPos.x += (this.camFocus.x - this.camPos.x) * k(8);
+    this.camPos.y += (this.camFocus.y - this.camPos.y) * k(8);
+    // tremblement : trauma² × sinus à fréquences sans rapport (pas de bruit image par image)
+    let sx = 0, sy = 0;
+    if (this.trauma > 0) {
+      const strength = getSettings().shakeStrength;
+      this.trauma = Math.max(0, this.trauma - 1.3 * dt);
+      this.shakeT += dt * 30;
+      const a = this.trauma * this.trauma * strength;
+      sx = 14 * a * Math.sin(this.shakeT * 1.7);
+      sy = 10 * a * Math.sin(this.shakeT * 2.3 + 1);
+    }
+    this.cameras.main.centerOn(this.camPos.x + sx, this.camPos.y + sy);
   }
+
+  /** Ajoute du « trauma » de caméra (0..1, cumulatif, plafonné). */
+  private addTrauma(a: number) { this.trauma = Math.min(1, this.trauma + a); }
+
+  /**
+   * Éclair d'écran. Jamais plus de 3 par seconde (WCAG 2.3.1) ; avec « Réduire les flashs »,
+   * une teinte légère et brève remplace l'éclair plein écran.
+   */
+  private flash(ms: number, r: number, g: number, b: number) {
+    const now = this.time.now;
+    this.flashTimes = this.flashTimes.filter((t) => now - t < 1000);
+    if (this.flashTimes.length >= 3) return;
+    this.flashTimes.push(now);
+    if (!getSettings().reduceFlash) { this.cameras.main.flash(ms, r, g, b); return; }
+    const t = this.flashTint;
+    if (!t) return;
+    this.tweens.killTweensOf(t);
+    t.setFillStyle(Phaser.Display.Color.GetColor(r, g, b), 0.18);
+    this.tweens.add({ targets: t, fillAlpha: 0, duration: ms * 2, ease: 'Sine.easeOut' });
+  }
+
+  /** Étirement (saut) ou écrasement (atterrissage) d'un personnage, purement visuel. */
+  private pop(id: string, sx: number, sy: number) { this.squash.set(id, { sx, sy }); }
 
   private drawDarkness(st: RState) {
     if (!this.darkness) return;
@@ -868,14 +937,14 @@ export class PlayScene extends Phaser.Scene {
 
   /* -------------------------------- effets -------------------------------- */
   private onEvent(e: GameEvent, isMe: boolean) {
-    const settings = getSettings();
-    const shake = (ms: number, i: number) => settings.screenShake && this.cameras.main.shake(ms, i);
+    // anciens appels (durée, intensité Phaser) convertis en trauma
+    const shake = (_ms: number, i: number) => this.addTrauma(Math.min(0.8, i * 45));
     const p = e.p ? this.ctrl.lastRenderState?.players.find((x) => x.id === e.p) : null;
     const px = p ? p.x + PLAYER_W / 2 : e.x ?? 0, py = p ? p.y + PLAYER_H : e.y ?? 0;
     switch (e.t) {
-      case 'jump': if (isMe) sfx.jump(); this.fxBurst?.explode(5, px, py); break;
-      case 'land': if (isMe) sfx.land(); this.fxBurst?.explode(6, px, py); break;
-      case 'hurt': if (isMe) { sfx.hurt(); shake(180, 0.008); this.cameras.main.flash(120, 255, 60, 60); } break;
+      case 'jump': if (isMe) sfx.jump(); this.fxBurst?.explode(5, px, py); if (e.p) this.pop(e.p, 0.86, 1.14); break;
+      case 'land': if (isMe) sfx.land(); this.fxBurst?.explode(6, px, py); if (e.p) this.pop(e.p, 1.18, 0.84); break;
+      case 'hurt': if (isMe) { sfx.hurt(); shake(180, 0.008); this.flash(120, 255, 60, 60); } break;
       case 'down': sfx.down(); break;
       case 'dead': if (isMe) shake(300, 0.012); this.fxShards?.explode(12, e.x ?? px, (e.y ?? py) + 40); break;
       case 'revive': sfx.revive(); this.fxEmbers?.explode(20, px, py - 40); break;
@@ -897,11 +966,11 @@ export class PlayScene extends Phaser.Scene {
       case 'chase': sfx.chase(); shake(800, 0.006); break;
       case 'wipe': shake(500, 0.01); break;
       case 'victory': sfx.victory(); this.fxEmbers?.explode(80, px || this.zone.exit.x + 100, py || this.zone.exit.y); break;
-      case 'freeze': if (isMe) { sfx.freeze(); this.cameras.main.flash(150, 150, 200, 255); } break;
+      case 'freeze': if (isMe) { sfx.freeze(); this.flash(150, 150, 200, 255); } break;
       // épisode 2
       case 'spotted': sfx.spotted(); this.floatText(e.x ?? px, (e.y ?? py) - 30, 'Repéré !', '#ff6060'); break;
-      case 'alarm': sfx.alarm(); shake(700, 0.01); this.cameras.main.flash(300, 255, 30, 30); this.floatText(this.cameras.main.midPoint.x, this.cameras.main.midPoint.y - 120, 'ALARME !', '#ff4040'); break;
-      case 'laser': sfx.laser(); if (isMe) this.cameras.main.flash(120, 255, 40, 60); break;
+      case 'alarm': sfx.alarm(); shake(700, 0.01); this.flash(300, 255, 30, 30); this.floatText(this.cameras.main.midPoint.x, this.cameras.main.midPoint.y - 120, 'ALARME !', '#ff4040'); break;
+      case 'laser': sfx.laser(); if (isMe) this.flash(120, 255, 40, 60); break;
       case 'hack': if (isMe) sfx.key(); break;
       case 'hackfail': sfx.error(); if (isMe) shake(160, 0.006); break;
       case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;

@@ -1,7 +1,14 @@
 'use client';
 /** Profil invité local : aucun compte requis. La progression officielle est tenue par le serveur. */
-export interface Settings { volume: number; sfx: boolean; music: boolean; screenShake: boolean; showHints: boolean }
-const DEFAULTS: Settings = { volume: 0.6, sfx: true, music: true, screenShake: true, showHints: true };
+export interface Settings {
+  volume: number; sfx: boolean; music: boolean;
+  /** Intensité des tremblements de caméra, 0 (aucun) à 1. */
+  shakeStrength: number;
+  /** Remplace les éclairs plein écran par une teinte légère (photosensibilité). */
+  reduceFlash: boolean;
+  showHints: boolean;
+}
+const DEFAULTS: Settings = { volume: 0.6, sfx: true, music: true, shakeStrength: 1, reduceFlash: false, showHints: true };
 
 function safeGet(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } }
@@ -17,7 +24,13 @@ export function getProfileId(): string {
 export function getName(): string { return safeGet('c10.name') || ''; }
 export function setName(n: string) { safeSet('c10.name', n); }
 export function getSettings(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(safeGet('c10.settings') || '{}') }; } catch { return DEFAULTS; }
+  try {
+    const raw = JSON.parse(safeGet('c10.settings') || '{}');
+    // ancien réglage tout-ou-rien « tremblements de caméra »
+    if (raw.shakeStrength === undefined && raw.screenShake === false) raw.shakeStrength = 0;
+    delete raw.screenShake;
+    return { ...DEFAULTS, ...raw };
+  } catch { return DEFAULTS; }
 }
 export function saveSettings(s: Settings) { safeSet('c10.settings', JSON.stringify(s)); }
 

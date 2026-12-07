@@ -106,6 +106,9 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 | Pirater un terminal (épisode 2) | flèches dans l'ordre affiché ; E ou saut pour abandonner |
 | Coopération (courte échelle) | F |
 | Pause locale (ne fige pas les autres), retour à l'accueil | Échap, P ou bouton « ☰ Menu » en haut à droite |
+| Manette (disposition standard) | stick gauche ou croix : bouger / grimper / pirater ; A : sauter ; X ou B : interagir ; Y : entraide ; Start : pause |
+
+Options d'accessibilité : intensité des tremblements de caméra (0 à 100 %) et « Réduire les flashs » (teinte légère au lieu des éclairs plein écran ; dans tous les cas, au plus 3 éclairs par seconde).
 
 ### Aperçu développeur
 

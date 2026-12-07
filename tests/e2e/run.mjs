@@ -397,6 +397,37 @@ await test('entraînement hors ligne (outil de développement ?dev=1)', async ()
   await ctx.close();
 });
 
+await test('manette (API Gamepad simulée) : stick, saut, Start = pause', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  // fausse manette « standard » pilotée depuis le test (window.__pad)
+  await ctx.addInitScript(() => {
+    const pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.__pad = pad;
+    navigator.getGamepads = () => [{ id: 'test', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: pad.axes, buttons: pad.buttons }];
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/?dev=1`);
+  await nav(page, 'Entraînement').click({ timeout: 15000 });
+  await page.getByRole('menuitem', { name: /Commencer/ }).click();
+  const p = { page };
+  await until(async () => (await state(p))?.players.length === 1, 30000, 'entraînement chargé');
+  const x0 = (await state(p)).players[0].x;
+  await page.evaluate(() => { window.__pad.axes[0] = 0.9; });
+  await sleep(500);
+  await page.evaluate(() => { window.__pad.axes[0] = 0.2; }); // dans la zone morte : on s'arrête
+  await sleep(300);
+  const x1 = (await state(p)).players[0].x;
+  assert(x1 > x0 + 60, 'le stick déplace le personnage');
+  await sleep(300);
+  assert(Math.abs((await state(p)).players[0].x - x1) < 8, 'zone morte : pas de dérive');
+  const y0 = (await state(p)).players[0].y;
+  await page.evaluate(() => { window.__pad.buttons[0].pressed = true; });
+  await until(async () => (await state(p)).players[0].y < y0 - 40, 2000, 'A fait sauter');
+  await page.evaluate(() => { window.__pad.buttons[0].pressed = false; window.__pad.buttons[9].pressed = true; });
+  await page.getByRole('dialog', { name: 'Pause' }).waitFor({ timeout: 3000 });
+  await ctx.close();
+});
+
 /* ------------------------------------------------------------------ épisode 2 : Bella Ciao */
 const ARROWS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 /** Clé de texture affichée pour le joueur local (tenue d'épisode : « aya@ep02:… »). */

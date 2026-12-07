@@ -200,7 +200,9 @@ export function OptionsPanel({ onClose }: { onClose?: () => void }) {
         <label htmlFor="sfx">Effets sonores</label>
         <input id="sfx" type="checkbox" checked={s.sfx} onChange={(e) => upd({ sfx: e.target.checked })} />
         <label htmlFor="shake">Tremblements de caméra</label>
-        <input id="shake" type="checkbox" checked={s.screenShake} onChange={(e) => upd({ screenShake: e.target.checked })} />
+        <input id="shake" type="range" min={0} max={1} step={0.25} value={s.shakeStrength} aria-valuetext={`${Math.round(s.shakeStrength * 100)} %`} onChange={(e) => upd({ shakeStrength: Number(e.target.value) })} />
+        <label htmlFor="flash">Réduire les flashs</label>
+        <input id="flash" type="checkbox" checked={s.reduceFlash} onChange={(e) => upd({ reduceFlash: e.target.checked })} />
         <label htmlFor="hints">Afficher les astuces</label>
         <input id="hints" type="checkbox" checked={s.showHints} onChange={(e) => upd({ showHints: e.target.checked })} />
       </div>
@@ -211,6 +213,7 @@ export function OptionsPanel({ onClose }: { onClose?: () => void }) {
         <span><span className="kbd">E</span></span><span>Interagir : levier, caisse, torche, brasero</span>
         <span><span className="kbd">F</span></span><span>Entraide : courte échelle / réanimer (maintenir)</span>
         <span><span className="kbd">Échap</span>/<span className="kbd">P</span></span><span>Pause locale</span>
+        <span><span className="kbd">Manette</span></span><span>Stick ou croix : bouger · A : sauter · X/B : interagir · Y : entraide · Start : pause</span>
       </div>
       {onClose && <button className="btn" onClick={onClose}>Fermer</button>}
     </div>

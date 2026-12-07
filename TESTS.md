@@ -1,6 +1,6 @@
 # Tests exécutés et limites
 
-Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 4 décembre 2026 (intégration de l'épisode 2).
+Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 7 décembre 2026 (correction de coin au saut, échelles, manette, caméra et tremblements).
 
 ## Résultats
 
@@ -8,9 +8,9 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **76 / 76** |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **78 / 78** (dont prise d'échelle sur le bord et correction de coin au plafond) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase | `npm run test:e2e` | **13 / 13**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **13 / 13** puis test manette **1 / 1** (`--only=manette`), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
 | Navigateurs réels, avec le faux Supabase (nouvelle interface, avant le test des carrousels) | `npm run test:e2e` | **11 / 11** |
@@ -160,6 +160,9 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 **Contrôle visuel** : captures des six zones via `?dev=1&ep=2&zone=N` (sols, passerelles, caméras et cônes, lasers, terminaux et panneaux, butin, dépôt, conduits, gardes, obscurité du tunnel).
 
 ## Limites connues
+
+- **Manette** : testée uniquement avec une manette simulée (API Gamepad remplacée dans le navigateur), pas avec une vraie manette. La disposition « standard » est supposée ; une manette non standard peut avoir d'autres numéros de boutons. Pas encore de commandes tactiles ni de réassignation des touches.
+- **Sensations (caméra, tremblements, étirement, flashs réduits)** : vérifiées par capture d'écran et sans erreur console ; le ressenti reste à juger manette ou clavier en main.
 
 - **Déploiement.** Client sur Vercel et serveur sur Railway (`channel10-production.up.railway.app`), mis en place par le propriétaire du projet le 3 décembre 2026, qui a confirmé que le jeu fonctionne en ligne. Ce fonctionnement n'a pas pu être vérifié depuis l'environnement de développement, dont le réseau bloque l'accès à Railway ; aucun test automatisé n'a été lancé contre la version en ligne.
 - **Parcours complet prouvé dans la simulation, pas dans le navigateur.** Le test de parcours joue la simulation partagée, celle qu'exécute le serveur, mais sans réseau ni rendu. Dans le navigateur, les tests couvrent les déplacements synchronisés, la mort et la réapparition, la reconnexion et la latence, mais pas l'épisode entier.

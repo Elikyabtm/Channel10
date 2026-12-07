@@ -1,5 +1,7 @@
 import { DT, PHYS, PLAYER_H, PLAYER_W } from './constants';
 import { BTN, type MoveState, type Rect } from './types';
+/** Décalage latéral max (px) pour passer l'arête d'un plafond pendant un saut. */
+const CORNER_NUDGE = 10;
 
 export interface SolidRef extends Rect { ref?: string }
 
@@ -129,6 +131,18 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
   const wasOnGround = s.onGround;
   const prevBottom = s.y + h;
   s.y += s.vy * DT;
+  // correction de coin : un saut qui accroche l'arête d'un plafond de quelques pixels glisse
+  // sur le côté au lieu de s'arrêter net (jamais sous un vrai plafond : décalage borné)
+  if (s.vy < 0) {
+    const hits = (x: number) => col.solids.some((r) => overlaps({ x, y: s.y, w, h }, r));
+    if (hits(s.x)) {
+      outer: for (let off = 1; off <= CORNER_NUDGE; off++) {
+        for (const side of [-1, 1]) {
+          if (!hits(s.x + side * off)) { s.x += side * off; break outer; }
+        }
+      }
+    }
+  }
   s.onGround = false;
   body.x = s.x;
   for (const r of col.solids) {
