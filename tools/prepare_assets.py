@@ -289,9 +289,12 @@ def heist_flag(im):
     return im.crop(bb)
 
 def derive_heist_flag(manifest):
-    """Drapeau de checkpoint et levier de l'épisode 2, tirés de ceux de l'épisode 1 (sans neige)."""
+    """Drapeau de checkpoint et levier de l'épisode 2, tirés de ceux de l'épisode 1 (sans neige).
+    Un dessin fourni dans art/source/levels/02-heist/props/ (flag-off.png, lever-on.png…) est prioritaire :
+    prepare_level l'a déjà copié sous la même clé, on ne l'écrase pas."""
     os.makedirs(f'{OUT}/ep02/props', exist_ok=True)
     for src, dst in [('checkpoint-off', 'flag-off'), ('checkpoint-on', 'flag-on'), ('lever-off', 'lever-off'), ('lever-on', 'lever-on')]:
+        if os.path.exists(f'{SRC}/levels/02-heist/props/{dst}.png'): continue
         im = heist_flag(Image.open(f'{OUT}/ep01/props/{src}.png'))
         im.save(f'{OUT}/ep02/props/{dst}.png', optimize=True)
         manifest['images'][f'ep02:props:{dst}'] = {'path': f'ep02/props/{dst}.png', 'w': im.width, 'h': im.height}
