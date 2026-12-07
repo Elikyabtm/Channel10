@@ -65,6 +65,15 @@ describe('physique joueur', () => {
     expect(s.y + PLAYER_H).toBeCloseTo(200, 0);
   });
 
+  it('échelle : on l\'attrape même arrêté sur son bord (Haut ne fait pas sauter)', () => {
+    // cas du grand hall (épisode 2) : le centre du personnage dépasse le bord droit de l'échelle
+    const col: Collider = { solids: ground.solids, platforms: [], ladders: [{ x: 0, y: 200, w: 40, h: 300 }] };
+    const s = body(36);
+    sim(s, col, 200, () => BTN.up);
+    expect(s.y + PLAYER_H).toBeCloseTo(200, 0);
+    expect(s.x).toBeCloseTo(20 - 17, 0); // recentré sur l'échelle
+  });
+
   it('vitesse horizontale bornée par la simulation (pas par le client)', () => {
     const s = body(0);
     sim(s, ground, 300, () => BTN.right | BTN.left | BTN.right);

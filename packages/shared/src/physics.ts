@@ -46,7 +46,9 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
   const right = (bits & BTN.right) !== 0;
   const up = (bits & BTN.up) !== 0;
   const down = (bits & BTN.down) !== 0;
-  const body0 = { x: s.x + w / 2 - 4, y: s.y, w: 8, h: h + 2 };
+  // prise d'échelle : tout le corps compte (une sonde de 8 px au centre ratait l'échelle quand le
+  // personnage, visuellement dessus, s'arrêtait sur son bord ; Haut le faisait alors sauter)
+  const body0 = { x: s.x + 2, y: s.y, w: w - 4, h: h + 2 };
   const onLadder = col.ladders.some((l) => overlaps(body0, l));
   // Haut (Z/W/↑) sert aussi de saut hors des échelles
   const jumpish = (b: number) => (b & BTN.jump) !== 0 || ((b & BTN.up) !== 0 && !onLadder);
@@ -59,8 +61,13 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
 
   // --- Échelles
   const body = { x: s.x, y: s.y, w, h };
-  const ladder = col.ladders.find((l) => overlaps({ x: s.x + w / 2 - 4, y: s.y, w: 8, h: h + 2 }, l));
-  if (ladder && !s.climbing && (up || (down && (!s.onGround || ladder.y >= s.y + h - 6)))) s.climbing = true;
+  const ladder = col.ladders.find((l) => overlaps(body0, l));
+  if (ladder && !s.climbing && (up || (down && (!s.onGround || ladder.y >= s.y + h - 6)))) {
+    s.climbing = true;
+    // on s'aligne sur l'échelle (sauf si un mur l'empêche)
+    const cx = ladder.x + ladder.w / 2 - w / 2;
+    if (!col.solids.some((b) => overlaps({ x: cx, y: s.y, w, h }, b))) s.x = cx;
+  }
   if (!ladder) s.climbing = false;
 
   if (jumpPressed) s.jumpBuffer = PHYS.jumpBufferTicks;
