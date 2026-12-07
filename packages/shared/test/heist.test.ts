@@ -285,13 +285,24 @@ describe('coffre en solo', () => {
     }
   });
 
-  it('le poste radio avant les terminaux est hors de vue du garde et de la caméra', () => {
+  it('le drapeau avant les terminaux est hors de vue du garde', () => {
     const { w, p } = world(1, 4);
     const cp = entitiesOf(w.zone, 'checkpoint').find((c) => c.id === 'cp1b')!;
     place(p(0), cp.x);
     run(w, 20 * TICK_RATE); // une ronde complète du garde, plusieurs balayages de la caméra
     expect(alert(w).level).toBe(0);
     expect(w.activeCheckpoint).toBe('cp1b');
+  });
+});
+
+describe('énigmes de l\'épisode 1 dans l\'épisode 2', () => {
+  it('chaque zone garde au moins une énigme classique (caisse, levier, dalle ou échelle)', () => {
+    const classic = new Set(['crate', 'lever', 'plate', 'ladder']);
+    for (const z of ep2().zones) {
+      expect(z.entities.some((e) => classic.has(e.kind)), z.name).toBe(true);
+    }
+    // des caisses dans au moins quatre zones
+    expect(ep2().zones.filter((z) => z.entities.some((e) => e.kind === 'crate')).length).toBeGreaterThanOrEqual(4);
   });
 });
 

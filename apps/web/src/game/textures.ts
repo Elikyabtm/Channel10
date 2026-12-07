@@ -1,5 +1,6 @@
 'use client';
 import type * as Phaser from 'phaser';
+import { skinComplete } from '@/lib/skins';
 
 export interface Manifest {
   characters: Record<string, AnimEntry>;
@@ -16,10 +17,10 @@ export const ASSET_BASE = '/assets/';
 export const frameKey = (owner: string, file: string) => `${owner}:${file.replace('.png', '')}`;
 
 /** Propriétaire des cadres d'un héros dans une tenue d'épisode (« aya@ep02 »), ou tenue de base. */
-export const skinOwner = (m: Manifest, avatar: string, skin?: string) => (skin && m.skins?.[skin]?.[avatar] ? `${avatar}@${skin}` : avatar);
+export const skinOwner = (m: Manifest, avatar: string, skin?: string) => (skinComplete(m, avatar, skin) ? `${avatar}@${skin}` : avatar);
 /** Entrée d'animation d'un héros (tenue d'épisode si elle existe). */
 export const skinEntry = (m: Manifest, avatar: string, skin?: string): AnimEntry =>
-  (skin && m.skins?.[skin]?.[avatar]) || m.characters[avatar];
+  (skinComplete(m, avatar, skin) && m.skins![skin!][avatar]) || m.characters[avatar];
 
 /**
  * Charge les images utiles à l'épisode : décors de son habillage (`art`), images communes de l'épisode 1
@@ -33,6 +34,7 @@ export function queueAssets(scene: Phaser.Scene, m: Manifest, art = 'ep01', skin
   }
   if (skin && m.skins?.[skin]) {
     for (const [c, e] of Object.entries(m.skins[skin])) {
+      if (!skinComplete(m, c, skin)) continue; // tenue incomplète : jamais affichée, inutile de la charger
       for (const files of Object.values(e.anims)) for (const f of files) scene.load.image(frameKey(`${c}@${skin}`, f), `${ASSET_BASE}characters/${c}/${skin}/${f}`);
     }
   }

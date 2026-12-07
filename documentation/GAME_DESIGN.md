@@ -28,10 +28,10 @@ Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagé
 - Ennemis : l'épisode 1 garde des ennemis simples (un saut suffit, sauf les guerriers de glace : deux). Des ennemis plus résistants sont prévus pour les épisodes suivants.
 
 ## Épisode 2 — Bella Ciao (infiltration)
-Braquage d'une banque-imprimerie. Nouvel axe de difficulté : **ne pas être vu**. L'épisode 1 apprenait à se déplacer et à s'entraider ; ici les ennemis repèrent, l'erreur d'un joueur a une conséquence collective (l'alarme) et plusieurs épreuves sont chronométrées.
+Braquage d'une banque-imprimerie. **Le cœur du jeu reste celui de l'épisode 1** : caisses à porter et à poser comme marche ou sur une dalle, leviers, échelles, courte échelle, checkpoints en drapeau. Chaque zone garde au moins une de ces énigmes (vérifié par un test). S'y ajoute un nouvel axe de difficulté, **ne pas être vu**, à dose modérée : en moyenne une épreuve d'infiltration par zone. Les ennemis repèrent, l'erreur d'un joueur a une conséquence collective (l'alarme) et plusieurs épreuves sont chronométrées.
 
 **Systèmes** (`packages/shared/src/systems/heist.ts`, chacun activable par n'importe quel épisode) :
-- **Alerte** : jauge commune 0–100. Paliers à 40 (méfiance : caméras et gardes plus vifs) et 70 (alerte rouge : gardes plus rapides, vue plus longue). Redescend après 2,5 s sans être vu, sauf dans le coffre. À 100 : **alarme**, toute l'équipe revient au dernier poste radio (checkpoint). Ce qui est acquis (terminaux piratés, panneaux synchronisés, butin déposé) le reste ; le butin porté retourne à sa place ; l'alerte repart à 25.
+- **Alerte** : jauge commune 0–100. Paliers à 40 (méfiance : caméras et gardes plus vifs) et 70 (alerte rouge : gardes plus rapides, vue plus longue). Redescend après 2,5 s sans être vu, sauf dans le coffre. À 100 : **alarme**, toute l'équipe revient au dernier drapeau (checkpoint). Ce qui est acquis (terminaux piratés, panneaux synchronisés, butin déposé) le reste ; le butin porté retourne à sa place ; l'alerte repart à 25.
 - **Détection** : caméras (cône qui balaie, arrêté par les murs), gardes (lampe devant eux, on peut les assommer en leur sautant dessus par derrière), drones (faisceau vertical, inoffensifs mais vigilants), chiens (flairent à courte distance, même cachés ; on ne peut pas les assommer, il faut les sauter).
 - **Cachettes** : accroupi (S/↓) et immobile derrière un bureau ou une palette = invisible aux caméras, gardes et drones. Les conduits cachent aussi des chiens.
 - **Lasers** : fixes, clignotants, ou coupés par une dalle, un terminal ou un panneau. Les toucher blesse et fait monter l'alerte.
@@ -41,14 +41,14 @@ Braquage d'une banque-imprimerie. Nouvel axe de difficulté : **ne pas être vu*
 - **Conduits** : E pour passer d'un conduit à l'autre sans être vu ; ils offrent des itinéraires alternatifs.
 
 **Zones** (difficulté croissante) :
-1. **L'arrivée** (parking) : une caméra, une cachette, un garde, le premier terminal (3 flèches), un conduit de contournement.
-2. **Le grand hall** : passerelle, garde et chien, caméra au-dessus des panneaux ; panneaux synchronisés (2 à 4 selon l'effectif).
-3. **La salle des lasers** (sombre) : lasers clignotants, caisse sur une dalle pour couper un laser, drone et cachettes, terminal long (5 flèches) sous une caméra.
-4. **L'imprimerie** : butin à rapporter au chariot (2 à 5 objets selon l'effectif), deux gardes, conduits, laser.
-5. **Le coffre** : l'alerte ne redescend plus (très lentement en solo) ; un poste radio juste avant les terminaux ; deux terminaux temporisés à ouvrir ensemble, puis un verrou qui garde la porte ouverte, panneaux en hauteur, lingots à charger dans le monte-charge.
-6. **La fuite** (tunnel, sombre) : l'alarme sonne, la police avance derrière l'équipe ; chiens, lasers, panneaux à activer en courant, portail.
+1. **L'arrivée** (parking) : une caisse à poser contre le quai de chargement pour y monter, une caméra, une cachette, un garde, le premier terminal (3 flèches), un conduit de contournement.
+2. **Le grand hall** : échelle vers le balcon, garde et chien en contrebas, panneaux synchronisés (2 à 4 selon l'effectif), puis une caisse à poser sur une dalle pour garder la porte de sortie ouverte.
+3. **La salle des lasers** (sombre) : lasers clignotants, caisse sur une dalle pour couper un rideau laser, drone et cachettes, puis un mur de 300 px : courte échelle jusqu'au levier qui coupe la grille finale et déroule une échelle (déjà là en solo).
+4. **L'imprimerie** : butin à rapporter au chariot (2 à 5 objets selon l'effectif), un garde contourné par les conduits, un laser, une caisse pour atteindre le sac de l'étagère.
+5. **Le coffre** : l'alerte ne redescend plus (très lentement en solo) ; un garde, un drapeau juste avant les terminaux ; deux terminaux temporisés à ouvrir ensemble, un levier qui garde la porte ouverte, panneaux au sol, lingots à charger dans le monte-charge.
+6. **La fuite** (tunnel, sombre) : l'alarme sonne, la police avance derrière l'équipe ; chiens, lasers, un levier qui lève la grille, portail.
 
-**Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque changent (`characters/<héros>/ep02`).
+**Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque doivent changer (`characters/<héros>/ep02`). Les dessins fournis jusqu'ici n'étaient pas dans le style de l'épisode 1 et n'avaient que 4 animations sur 8 : une tenue n'est donc affichée que si elle couvre toutes les animations du héros de base, sinon l'épisode montre les héros de l'épisode 1. Liste des dessins à produire : [BRIEF_PERSONNAGES_EP02.md](BRIEF_PERSONNAGES_EP02.md).
 
 **Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
 

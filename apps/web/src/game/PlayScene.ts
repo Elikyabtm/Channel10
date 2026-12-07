@@ -23,8 +23,8 @@ const PROPS: Record<string, Record<string, string>> = {
     portal: 'ep01:props:portal', crate: 'ep01:props:crate', gate: 'portcullis', ladder: 'ep01:terrain:ladder-wood',
   },
   ep02: {
-    plateOff: 'ep02:props:pressure-up', plateOn: 'ep02:props:pressure-down', leverOff: 'ep01:props:lever-off', leverOn: 'ep01:props:lever-on',
-    cpOff: 'ep02:props:radio-off', cpOn: 'ep02:props:radio-on', doorOpen: 'ep02:props:door-open', doorClosed: 'ep02:props:door-closed',
+    plateOff: 'ep02:props:pressure-up', plateOn: 'ep02:props:pressure-down', leverOff: 'ep02:props:lever-off', leverOn: 'ep02:props:lever-on',
+    cpOff: 'ep02:props:flag-off', cpOn: 'ep02:props:flag-on', doorOpen: 'ep02:props:door-open', doorClosed: 'ep02:props:door-closed',
     portal: 'ep02:props:portal', crate: 'ep02:props:crate', gate: 'ep02:props:gate-lowered', ladder: 'ep02:terrain:ladder',
   },
 };

@@ -169,7 +169,7 @@ export function GameView(props: Props) {
             </div>
           )}
           {hud.st.phase === 'wipe' && (
-            <div className="banner">{Date.now() - alarmAt.current < 6000 ? 'Repérés ! Retour au poste radio…' : 'Équipe éliminée — reprise de la zone…'}</div>
+            <div className="banner">{Date.now() - alarmAt.current < 6000 ? 'Repérés ! Retour au dernier drapeau…' : 'Équipe éliminée — reprise de la zone…'}</div>
           )}
           {hud.st.phase === 'transition' && <div className="banner">Zone suivante…</div>}
           {hud.st.phase === 'playing' && hud.me?.status === 'down' && <div className="banner" style={{ fontSize: 28 }}>À terre ! Un coéquipier peut vous relever (F) · {Math.ceil(hud.me.statusTimer / 60)} s</div>}

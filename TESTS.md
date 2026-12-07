@@ -1,6 +1,6 @@
 # Tests exécutés et limites
 
-Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 7 décembre 2026 (correction de coin au saut, échelles, manette, caméra et tremblements).
+Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 7 décembre 2026 (épisode 2 remanié : énigmes de l'épisode 1, drapeaux, héros de base).
 
 ## Résultats
 
@@ -8,9 +8,9 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **78 / 78** (dont prise d'échelle sur le bord et correction de coin au plafond) |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **79 / 79** (dont parcours complets de l'épisode 2 remanié, solo à 4 joueurs, et présence d'une énigme classique dans chaque zone) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **13 / 13** puis test manette **1 / 1** (`--only=manette`), 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14**, 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
 | Navigateurs réels, avec le faux Supabase (nouvelle interface, avant le test des carrousels) | `npm run test:e2e` | **11 / 11** |

@@ -1005,6 +1005,26 @@
    "path": "ep02/props/vent-open.png",
    "w": 180,
    "h": 145
+  },
+  "ep02:props:flag-off": {
+   "path": "ep02/props/flag-off.png",
+   "w": 181,
+   "h": 262
+  },
+  "ep02:props:flag-on": {
+   "path": "ep02/props/flag-on.png",
+   "w": 230,
+   "h": 273
+  },
+  "ep02:props:lever-off": {
+   "path": "ep02/props/lever-off.png",
+   "w": 182,
+   "h": 77
+  },
+  "ep02:props:lever-on": {
+   "path": "ep02/props/lever-on.png",
+   "w": 194,
+   "h": 135
   }
  },
  "skins": {

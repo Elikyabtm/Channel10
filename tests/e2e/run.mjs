@@ -435,6 +435,17 @@ const myTexture = (page) => page.evaluate(() => {
   const { ctrl, game } = window.__c10; const v = game.scene.getScene('play').players.get(ctrl.myId);
   return v?.sprite.texture.key ?? '';
 });
+/**
+ * Tenue attendue pour un héros dans l'épisode 2 : « <héros>@ep02 » si la tenue couvre toutes les
+ * animations du héros de base, sinon le héros de base (pas de mélange de styles en cours de jeu).
+ */
+const expectedOwner = (page, avatar) => page.evaluate(async (a) => {
+  const m = await (await fetch('/assets/manifest.json')).json();
+  const s = m.skins?.ep02?.[a];
+  const ok = !!s && Object.keys(m.characters[a].anims).every((k) => (s.anims[k]?.length ?? 0) > 0);
+  return ok ? `${a}@ep02` : a;
+}, avatar);
+const myAvatar = (page) => page.evaluate(() => window.__c10.ctrl.lastRenderState.players.find((p) => p.isMe).avatar);
 
 await test('épisode 2 (aperçu ?dev=1) : tenue Bella Ciao, cachette, piratage d\'un terminal au clavier', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
@@ -448,7 +459,8 @@ await test('épisode 2 (aperçu ?dev=1) : tenue Bella Ciao, cachette, piratage d
     await page.getByRole('menuitem', { name: /Commencer/ }).click();
     await until(async () => (await state(p))?.players.length === 1, 30000, 'aperçu chargé');
     assert(await page.evaluate(() => window.__c10.ctrl.episode.number) === 2, 'épisode 2 chargé');
-    await until(async () => (await myTexture(page)).includes('@ep02'), 5000, 'tenue de l\'épisode 2 affichée');
+    const own = await expectedOwner(page, await myAvatar(page));
+    await until(async () => (await myTexture(page)).startsWith(own + ':'), 5000, `héros affiché avec la bonne tenue (${own})`);
     await page.locator('.alert-gauge').waitFor({ timeout: 5000 });
     // aperçu hors ligne : on place le personnage (outil de test, la simulation reste celle du jeu)
     const place = (x) => page.evaluate((x) => { const pl = window.__c10.ctrl.world.players.get('me'); pl.x = x; pl.y = 800; pl.vx = 0; pl.vy = 0; }, x);
@@ -486,14 +498,16 @@ await test('épisode 2 en solo en ligne : choix de l\'épisode, tenues, HUD d\'a
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Jouer en solo' }).first().click({ timeout: 15000 });
     await page.getByRole('radio', { name: /Bella Ciao/ }).click();
-    // portraits des héros dans leur tenue de l'épisode 2
-    await until(async () => (await page.locator('.profile-pic img').first().getAttribute('src'))?.includes('/ep02/'), 3000, 'portraits en tenue');
+    // portraits : tenue de l'épisode 2 seulement si elle est complète
+    const pOwn = await expectedOwner(page, 'aya');
+    await until(async () => ((await page.locator('.profile-pic img').first().getAttribute('src')) ?? '').includes(pOwn.includes('@') ? '/aya/ep02/' : '/aya/portrait'), 3000, 'portraits cohérents avec la tenue');
     await page.getByLabel('Pseudo').fill('Braqueuse');
     await page.getByRole('radio', { name: 'Léa' }).click();
     await page.getByRole('button', { name: 'Jouer' }).click();
     await until(async () => (await state(p))?.players.length === 1, 30000, 'partie chargée');
     assert(await page.evaluate(() => window.__c10.ctrl.episode.number) === 2, 'le serveur a lancé l\'épisode 2');
-    await until(async () => (await myTexture(page)).startsWith('lea@ep02'), 5000, 'Léa en tenue Bella Ciao');
+    const lOwn = await expectedOwner(page, 'lea');
+    await until(async () => (await myTexture(page)).startsWith(lOwn + ':'), 5000, `Léa affichée (${lOwn})`);
     await page.locator('.alert-gauge').waitFor({ timeout: 5000 });
     const x0 = (await state(p)).players[0].x;
     await hold(page, 'KeyD', 600);
@@ -510,7 +524,8 @@ await test('épisode 2 à 2 clients : l\'hôte choisit Bella Ciao, tenues et ale
   try {
     for (const pl of players) {
       assert(await pl.page.evaluate(() => window.__c10.ctrl.episode.number) === 2, `épisode 2 chez ${pl.name}`);
-      await until(async () => (await myTexture(pl.page)).includes('@ep02'), 5000, `tenue chez ${pl.name}`);
+      const o = await expectedOwner(pl.page, await myAvatar(pl.page));
+      await until(async () => (await myTexture(pl.page)).startsWith(o + ':'), 5000, `tenue chez ${pl.name} (${o})`);
       await pl.page.locator('.alert-gauge').waitFor({ timeout: 5000 });
     }
     const me = (await state(players[0])).me;

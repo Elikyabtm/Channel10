@@ -86,10 +86,36 @@ function waitCamera(pl: Pilot, camId: string, ok: (angle: number, falling: boole
   }, 1200);
 }
 
+/** Un joueur va en `x` puis appuie sur E (ou une autre touche). */
+function goAndPress(pl: Pilot, id: string, x: number, key: number = B.interact, opts: WalkOpts = {}) {
+  pl.until(`${id} vers ${x}`, { [id]: pl.walk(x, { tol: 3, ...opts }) }, () => at(pl.p(id), x, 5) && pl.p(id).onGround);
+  pl.tap(id, key);
+}
+
+/** Courte échelle : `porter` en place en `x`, `rider` monte puis est propulsé, puis va en `destX`. */
+function boost(pl: Pilot, porter: string, rider: string, x: number, destX: number, destFeet: number) {
+  pl.until('porteur en place', { [porter]: pl.walk(x, { noJump: true, tol: 2 }) }, () => at(pl.p(porter), x, 3) && pl.p(porter).onGround);
+  pl.until('monter sur la tête', { [rider]: pl.mount(porter) }, () => pl.p(rider).groundRef === 'p:' + porter, 600);
+  pl.tap(porter, B.help);
+  pl.until('après la courte échelle', { [rider]: pl.walk(destX) }, () => feet(pl.p(rider)) <= destFeet + 1 && at(pl.p(rider), destX, 10) && pl.p(rider).onGround, 600);
+}
+
+function climbAll(pl: Pilot, ids: string[], ladderX: number, top: number, then: number) {
+  for (const id of ids) {
+    pl.until(`${id} grimpe`, { [id]: pl.climb(ladderX, top) }, () => feet(pl.p(id)) <= top + 1, 900);
+    pl.until(`${id} en haut`, { [id]: pl.walk(then) }, () => at(pl.p(id), then, 14) && pl.p(id).onGround, 600);
+  }
+}
+
 /* ------------------------------------------------------------------ zones */
 function arrival(pl: Pilot) {
   const w = pl.w;
-  regroup(pl, 'avant la caméra', 700, { noJump: true });
+  // la caisse posée contre le quai sert de marche
+  goAndPress(pl, 'p0', 270, B.interact, { noJump: true });
+  expect(pl.p('p0').carrying).toBe('crate:cr1');
+  goAndPress(pl, 'p0', 350, B.interact | B.right);
+  expect(pl.p('p0').carrying).toBeNull();
+  regroup(pl, 'avant la caméra', 700);
   waitCamera(pl, 'c1', (a, falling) => a < 26 && falling);
   regroup(pl, 'sous la caméra', 1280, { noJump: true }, 900);
   ambush(pl, 'g1', 1300, -30);
@@ -110,8 +136,6 @@ function hall(pl: Pilot) {
     pl.until(`${id} sur le balcon`, { [id]: pl.walk(1340, { noJump: true }) }, () => at(pl.p(id), 1340, 14) && pl.p(id).onGround, 600);
   }
   regroup(pl, 'cachette du balcon', 2470, { noJump: true, gap: -28 });
-  // la caméra relève son cône au-dessus du balcon une partie du temps : on traverse à ce moment-là
-  waitCamera(pl, 'c1', (a, falling) => a < 3 && falling);
   const panels = entitiesOf(w.zone, 'panel').filter((p) => (p.minPlayers ?? 1) <= n);
   const pa = panels.find((p) => p.id === 'pa')!;
   const floor = panels.filter((p) => p.id !== 'pa');
@@ -130,7 +154,13 @@ function hall(pl: Pilot) {
   }
   expect(w.switches.has('pg1')).toBe(true);
   pl.wait(60);
-  ambush(pl, 'g2', 3850);
+  // la caisse sur la dalle garde la porte de sortie ouverte pour tous
+  regroup(pl, 'devant la caisse', 4000, { noJump: true });
+  goAndPress(pl, 'p0', 4100);
+  expect(pl.p('p0').carrying).toBe('crate:cr1');
+  goAndPress(pl, 'p0', 4370, B.interact | B.right);
+  expect(w.switches.has('pl1')).toBe(true);
+  pl.until('porte ouverte', {}, () => w.gates.g2d >= 100, 200);
   finishZone(pl, 4950);
 }
 
@@ -144,11 +174,19 @@ function lasers(pl: Pilot) {
   // drone : cachés derrière le bureau, on le laisse passer
   regroup(pl, 'cachette 1', 3030 + 15 * (pl.ids.length - 1), { noJump: true, gap: -30 });
   waitFor(pl, 'le drone passe', () => enemy(w, 'dr1').dir < 0 && ecx(w, 'dr1') < 2990, pl.ids, 1800);
-  regroup(pl, 'au-delà du drone', 3820, { noJump: true }, 900);
-  // terminal sous la caméra : quand elle regarde loin
-  waitCamera(pl, 'c1', (a, falling) => a < 32 && falling);
-  pl.until('terminal', { p0: pl.walk(3980, { noJump: true, tol: 3 }) }, () => at(pl.p('p0'), 3980, 4) && pl.p('p0').onGround, 600);
-  hack(pl, 'p0');
+  regroup(pl, 'au pied du mur', 3780, { noJump: true }, 900);
+  expect(w.activeCheckpoint).toBe('cp3');
+  if (pl.ids.length === 1) {
+    // solo : l'échelle est déjà là
+    climbAll(pl, ['p0'], 3858, 580, 4110);
+    pl.tap('p0', B.interact);
+  } else {
+    // courte échelle jusqu'au levier, qui déroule l'échelle pour les autres
+    boost(pl, 'p0', 'p1', 3872, 4110, 580);
+    pl.tap('p1', B.interact);
+    climbAll(pl, pl.ids.filter((id) => id !== 'p1'), 3858, 580, 4000);
+  }
+  expect(w.switches.has('lv1')).toBe(true);
   finishZone(pl, 4600);
 }
 
@@ -165,7 +203,6 @@ function printing(pl: Pilot) {
   pl.until('assommer g1', { p0: pl.stomp('g1') }, () => !enemy(w, 'g1').alive, 900);
   // laser clignotant, puis embuscade du second garde
   passLaser(pl, 'la1');
-  ambush(pl, 'g2', 3620);
   // chaque joueur rapporte des objets jusqu'au chariot (n + 1 requis)
   const dep = entitiesOf(w.zone, 'deposit')[0];
   const reachable = ['l7', 'l5', 'l4', 'l3', 'l1'];
@@ -191,8 +228,7 @@ function vault(pl: Pilot) {
   const w = pl.w;
   const n = pl.ids.length;
   ambush(pl, 'g1', 620);
-  regroup(pl, 'derrière la caméra', 1900, { noJump: true });
-  waitCamera(pl, 'c1', (a, falling) => a < 22 && falling);
+  regroup(pl, 'avant les terminaux', 1900, { noJump: true });
   if (n === 1) {
     pl.until('terminal 1', { p0: pl.walk(2150, { noJump: true, tol: 3 }) }, () => at(pl.p('p0'), 2150, 4) && pl.p('p0').onGround, 600);
     hack(pl, 'p0');
@@ -261,17 +297,10 @@ function tunnel(pl: Pilot) {
   regroup(pl, 'fuite', 3200, {}, 1800);
   passLaser(pl, 'la1');
   passLaser(pl, 'la2');
-  if (pl.ids.length < 3) {
-    regroup(pl, 'panneau', 4150, { noJump: true }, 900);
-    press(pl, 'p0');
-  } else {
-    // à 3 ou 4 : deux panneaux à presser ensemble, la police aux trousses
-    const go = { p0: pl.walk(4150, { noJump: true, tol: 3 }), p1: pl.walk(3820, { noJump: true, tol: 3 }) };
-    const rest = Object.fromEntries(pl.ids.slice(2).map((id, i) => [id, pl.walk(4060 - i * 40, { noJump: true })]));
-    pl.until('aux deux panneaux', { ...go, ...rest }, () => at(pl.p('p0'), 4150, 4) && at(pl.p('p1'), 3820, 4) && pl.p('p0').onGround && pl.p('p1').onGround, 900);
-    pl.w.step({ p0: B.interact, p1: B.interact }); pl.w.step({});
-  }
-  expect(w.switches.has('pg1')).toBe(true);
+  // le levier lève la grille, la police aux trousses
+  pl.until('levier', { p0: pl.walk(4150, { noJump: true, tol: 3 }) }, () => at(pl.p('p0'), 4150, 4) && pl.p('p0').onGround, 900);
+  press(pl, 'p0');
+  expect(w.switches.has('lv1')).toBe(true);
   pl.wait(45);
   finishZone(pl, 6050);
 }

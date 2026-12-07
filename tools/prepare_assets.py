@@ -9,7 +9,7 @@
 
 Usage : python3 -I tools/prepare_assets.py <repo_root>
 """
-import json, os, sys, shutil
+import colorsys, json, os, sys, shutil
 from collections import deque
 from PIL import Image, ImageDraw
 
@@ -257,11 +257,51 @@ def prepare_level(level_dir, ep, manifest, report):
             else:
                 save_static(os.path.join(d, fn), f'{OUT}/{ep}/{sub}/{fn}', key, manifest, report)
 
+# Drapeau de checkpoint de l'épisode 2 : celui de l'épisode 1 (même silhouette, même effet doré
+# à l'activation) passé dans la direction artistique du casse : mât en acier, drapeau rouge, sans neige.
+def heist_flag(im):
+    im=im.convert('RGBA'); px=im.load(); w,h=im.size
+    # zone du drapeau : boîte des pixels rouges
+    xs=[];ys=[]
+    for y in range(h):
+        for x in range(w):
+            r,g,b,a=px[x,y]
+            if a>200 and r>140 and g<80 and b<80: xs.append(x); ys.append(y)
+    fx0,fx1,fy0,fy1=(min(xs),max(xs),min(ys),max(ys)) if xs else (-1,-1,-1,-1)
+    for y in range(h):
+        for x in range(w):
+            r,g,b,a=px[x,y]
+            if a<20: continue
+            hh,l,s=colorsys.rgb_to_hls(r/255,g/255,b/255)
+            inflag = fx0<=x<=fx1 and fy0<=y<=fy1
+            snow = l>0.68 and (s<0.45 or 0.5<hh<0.7)
+            if snow and not inflag:
+                if y>h*0.72: px[x,y]=(0,0,0,0)            # congères du socle : retirées
+                else: v=int(48+(l-0.68)*110); px[x,y]=(v,v+4,v+12,a)  # embouts métal
+                continue
+            if inflag:
+                if (hh<0.035 or hh>0.95) and s>0.3 and l<0.6:
+                    nr,ng,nb=colorsys.hls_to_rgb(0.99,min(0.55,l*1.05),min(1,s*1.25)); px[x,y]=(int(nr*255),int(ng*255),int(nb*255),a)
+                continue
+            if 0.035<hh<0.125 and 0.22<s<0.75 and 0.12<l<0.55:   # bois -> acier
+                v=int(30+l*140); px[x,y]=(v,v+3,v+10,a)
+    bb=im.getchannel('A').point(lambda v:255 if v>8 else 0).getbbox()
+    return im.crop(bb)
+
+def derive_heist_flag(manifest):
+    """Drapeau de checkpoint et levier de l'épisode 2, tirés de ceux de l'épisode 1 (sans neige)."""
+    os.makedirs(f'{OUT}/ep02/props', exist_ok=True)
+    for src, dst in [('checkpoint-off', 'flag-off'), ('checkpoint-on', 'flag-on'), ('lever-off', 'lever-off'), ('lever-on', 'lever-on')]:
+        im = heist_flag(Image.open(f'{OUT}/ep01/props/{src}.png'))
+        im.save(f'{OUT}/ep02/props/{dst}.png', optimize=True)
+        manifest['images'][f'ep02:props:{dst}'] = {'path': f'ep02/props/{dst}.png', 'w': im.width, 'h': im.height}
+
 def prepare_episodes(manifest, contact):
     report = []
     prepare_level('02-heist', 'ep02', manifest, report)
     for name in POSES: prepare_pose_enemy(name, '02-heist', manifest, report, contact)
     for c in ['aya', 'nail', 'lea', 'tom']: prepare_skin(c, 'ep02', manifest, contact)
+    derive_heist_flag(manifest)
     for r in report: print(r)
 
 def main():
