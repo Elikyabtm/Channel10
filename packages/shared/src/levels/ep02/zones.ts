@@ -232,6 +232,7 @@ function vault(): ZoneDef {
     .hint('h2', 1950, 900, 'Les deux terminaux restent ouverts 15 s : piratez-les ensemble pour ouvrir le coffre.', 0, 1080)
     .soloHint('h2', 'Piratez un terminal puis l\'autre : en solo, chacun reste ouvert 30 s. Ensuite, le verrou (E) bloque la porte.')
     .hint('h3', 3150, 400, 'Verrou : E pour bloquer la porte ouverte. Puis tous les panneaux en même temps pour couper les lasers.')
+    .soloHint('h3', 'Levier (E) : la porte reste ouverte même quand les terminaux se referment. La passerelle en hauteur ne sert qu\'à 3 joueurs : en solo, activez le panneau dehors puis celui d\'ici.')
     .hint('h4', 3700, 700, "Lingots très lourds ! Un par joueur jusqu'au monte-charge. Le garde ne vous laissera pas faire…")
     .decor(
       { key: 'ep02:terrain:desk', x: 1075, y: FLOOR, w: 180 },

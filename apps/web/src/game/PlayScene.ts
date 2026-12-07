@@ -46,7 +46,7 @@ const IMAGE_SKINS: Record<string, string> = { desk: 'ep02:terrain:desk', pallet:
 const LOOT_IMG: Record<string, [string, number]> = { bag: ['ep02:props:loot-bag', 58], gold: ['ep02:props:gold-bar', 46], cash: ['ep02:props:cash', 48] };
 
 interface LaserView { def: Ent<'laser'>; beam: Phaser.GameObjects.Rectangle; core: Phaser.GameObjects.Rectangle; emit: Phaser.GameObjects.Image[] }
-interface PanelView { def: Ent<'panel'>; img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics }
+interface PanelView { def: Ent<'panel'>; img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics; bolt: Phaser.GameObjects.Graphics; note: Phaser.GameObjects.Text | null }
 
 interface PlayerView { root: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; tag: Phaser.GameObjects.Text; torch: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Graphics; anim: string; avatar: string }
 
@@ -461,7 +461,11 @@ export class PlayScene extends Phaser.Scene {
       const bx = pn.x, by = pn.y - 86;
       const pts = [{ x: bx + 3, y: by }, { x: bx - 7, y: by + 13 }, { x: bx, y: by + 13 }, { x: bx - 3, y: by + 24 }, { x: bx + 8, y: by + 9 }, { x: bx + 1, y: by + 9 }];
       bolt.fillPoints(pts, true).strokePoints(pts, true);
-      this.panels.set(pn.id, { def: pn, img, bar });
+      // panneau réservé aux grandes équipes : indiqué clairement pour qu'on ne le cherche pas à moins
+      const note = pn.minPlayers && pn.minPlayers > 1 ? this.own(this.add.text(pn.x, pn.y - 70, `${pn.minPlayers} joueurs et +`, {
+        fontFamily: 'Fredoka, system-ui', fontSize: '16px', color: '#d8d0ff', stroke: '#1a0f2e', strokeThickness: 4,
+      }).setOrigin(0.5, 1).setDepth(6)) : null;
+      this.panels.set(pn.id, { def: pn, img, bar, bolt, note });
     }
     for (const d of entitiesOf(z, 'deposit')) {
       const g = this.own(this.add.graphics().setDepth(3));
@@ -665,7 +669,10 @@ export class PlayScene extends Phaser.Scene {
         v.bar.fillStyle(0x000000, 0.5).fillRect(v.def.x - 30, v.def.y - 92, 60, 7);
         v.bar.fillStyle(frac > 0.35 ? 0x6dff9b : 0xff5050, 1).fillRect(v.def.x - 30, v.def.y - 92, 60 * frac, 7);
       }
-      v.img.setAlpha((v.def.minPlayers ?? 1) > st.players.filter((p) => p.status !== 'away').length ? 0.35 : 1);
+      const unused = (v.def.minPlayers ?? 1) > st.players.filter((p) => p.status !== 'away').length;
+      v.img.setAlpha(unused ? 0.3 : 1);
+      v.bolt.setVisible(!unused);
+      v.note?.setVisible(unused);
     }
     // butin : position du serveur ; celui que je porte suit ma position prédite
     const me = st.players.find((p) => p.isMe);
@@ -872,7 +879,11 @@ export class PlayScene extends Phaser.Scene {
       case 'down': sfx.down(); break;
       case 'dead': if (isMe) shake(300, 0.012); this.fxShards?.explode(12, e.x ?? px, (e.y ?? py) + 40); break;
       case 'revive': sfx.revive(); this.fxEmbers?.explode(20, px, py - 40); break;
-      case 'lever': sfx.lever(); break;
+      case 'lever':
+        sfx.lever();
+        // verrou du coffre : sans ce message, rien ne bouge à l'écran (la porte est déjà ouverte)
+        if (e.e === 'lk') this.floatText(e.x ?? px, (e.y ?? py) - 130, 'Porte bloquée ouverte !', '#6dff9b');
+        break;
       case 'plate': sfx.plate(); break;
       case 'gate': sfx.gate(); break;
       case 'checkpoint': sfx.checkpoint(); this.fxEmbers?.explode(30, e.x ?? 0, (e.y ?? 0) - 100); this.floatText(e.x ?? 0, (e.y ?? 0) - 180, 'Checkpoint !'); break;
