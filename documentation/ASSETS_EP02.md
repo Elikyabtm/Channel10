@@ -10,6 +10,31 @@ Traitement par `tools/prepare_assets.py` (sources dans `art/source/levels/02-hei
 - **Animations** : les héros n'ont que attente, marche, course et saut. Les autres poses (chute, échelle, portage, levier, piratage, accroupi, à terre) reprennent ces images (accroupi : image tassée en code). Les ennemis n'ont qu'une pose par état : la marche est suggérée par un balancement en code.
 - **Remplacements** : le terminal et le panneau de sécurité utilisent panel-off / panel-on (le panneau est teinté et marqué d'un éclair) ; le levier est celui de l'épisode 1 sans neige (voir plus bas) ; le dépôt de butin, les sols (béton, marbre, métal, terre), les cônes de vision et les gyrophares de la police sont dessinés en code.
 - **Dérivés de l'épisode 1** (décembre 2026, à la demande du propriétaire) : le drapeau de checkpoint et le levier de l'épisode 1, débarrassés de la neige (congères du socle retirées, mât et embouts en acier), générés par `derive_heist_flag` dans le pipeline (`ep02/props/flag-*.png`, `ep02/props/lever-*.png`). Le talkie-walkie (radio-off/on) n'est plus utilisé comme checkpoint.
-- **Héros** : la tenue ep02 actuelle n'est pas affichée en jeu, car elle est dans un autre style et incomplète. Voir [BRIEF_PERSONNAGES_EP02.md](BRIEF_PERSONNAGES_EP02.md).
+- **Héros** : remplacés par le nouveau lot (voir plus bas), désormais affichés en jeu.
 - **Objets et décors** (caisse, drapeau, levier, plaques, portes, échelle, passerelles) : à redessiner dans le style de l'épisode 1. Voir [BRIEF_DECORS_EP02.md](BRIEF_DECORS_EP02.md). Un `flag-*.png` ou un `lever-*.png` fourni dans `art/source/levels/02-heist/props/` remplace la version dérivée de l'épisode 1.
 - **Non fournis** : visuels de la plateforme de streaming (affiches, bannières) et dossier « rejected ». Le visuel provisoire de l'épisode dans le catalogue est le fond du coffre.
+
+## Nouveau lot (décembre 2026)
+
+Lot complet fourni par le propriétaire (`CHANNEL10_EP02_assets.zip`, 209 images) et importé avec `tools/import_ep02_ai.py` :
+- **Héros** : les 4 héros en tenue de casse, toutes les animations (attente 3, marche 4, course 5, saut 5, chute 4, levier 3, portage 4, à terre 4, victoire 5, échelle 4) et un portrait. La tenue est complète : elle est donc affichée dans l'épisode 2 (règle de `skins.ts`).
+- **Objets, terrain et ennemis** redessinés. Le drapeau et le levier fournis remplacent les versions dérivées de l'épisode 1.
+
+**Nettoyages faits à l'import :**
+- **Héros** : on ne garde que la silhouette principale. Cela efface l'étiquette « cheer (5) » sur la première image de victoire, les traits et voiles gris au-dessus des poses à terre, et des éclats en bord d'image.
+- **Fragments voisins effacés** : un morceau de queue sur dog-bark, un morceau sur guard-knocked-out, et les arcs de la plaque voisine sur pressure-up et pressure-down.
+- **laser-on** : le rayon dessiné est retiré (le jeu dessine le sien).
+- **Pipeline** : il retire aussi un éclat collé au bord sur camera-alert et sur lever-on.
+
+**Mise à l'échelle en jeu**, alignée sur les proportions de l'épisode 1 (héros d'environ 86 px) :
+- levier de 54 px de haut ;
+- dalle large de la zone de pression + 6 px ;
+- terminal de 54 px et panneau de 48 px de large ;
+- sortie de 170 px de haut ;
+- passerelles écrasées au plus à 40 % en hauteur.
+
+Le plancher des passerelles a été remesuré (`CATWALK_DECK` : 61, 61, 64).
+
+**Restent inchangés** : la caisse (70 px, comme dans l'épisode 1) et les portes et grilles, étirées au rectangle de jeu (environ 115 × 200).
+
+Les anciens fichiers radio-* et *-source.png restent dans les sources, mais le jeu ne les utilise plus.

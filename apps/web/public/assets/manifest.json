@@ -451,7 +451,7 @@
    }
   },
   "guard": {
-   "frameWidth": 108,
+   "frameWidth": 135,
    "frameHeight": 102,
    "footY": 100,
    "validated": true,
@@ -476,7 +476,7 @@
    }
   },
   "dog": {
-   "frameWidth": 89,
+   "frameWidth": 97,
    "frameHeight": 68,
    "footY": 66,
    "validated": true,
@@ -498,9 +498,9 @@
    }
   },
   "drone": {
-   "frameWidth": 120,
-   "frameHeight": 60,
-   "footY": 58,
+   "frameWidth": 94,
+   "frameHeight": 55,
+   "footY": 53,
    "validated": true,
    "detected": 4,
    "expected": 4,
@@ -868,33 +868,33 @@
   },
   "ep02:terrain:bridge-long": {
    "path": "ep02/terrain/bridge-long.png",
-   "w": 829,
-   "h": 142
+   "w": 1171,
+   "h": 215
   },
   "ep02:terrain:bridge-medium": {
    "path": "ep02/terrain/bridge-medium.png",
-   "w": 329,
-   "h": 138
+   "w": 713,
+   "h": 205
   },
   "ep02:terrain:bridge-small": {
    "path": "ep02/terrain/bridge-small.png",
-   "w": 229,
-   "h": 90
+   "w": 376,
+   "h": 205
   },
   "ep02:terrain:cash-pallet": {
    "path": "ep02/terrain/cash-pallet.png",
-   "w": 254,
-   "h": 155
+   "w": 432,
+   "h": 355
   },
   "ep02:terrain:desk": {
    "path": "ep02/terrain/desk.png",
-   "w": 346,
-   "h": 173
+   "w": 547,
+   "h": 374
   },
   "ep02:terrain:gold-pile": {
    "path": "ep02/terrain/gold-pile.png",
-   "w": 300,
-   "h": 138
+   "w": 454,
+   "h": 336
   },
   "ep02:terrain:ladder": {
    "path": "ep02/terrain/ladder.png",
@@ -903,88 +903,108 @@
   },
   "ep02:props:camera-alert": {
    "path": "ep02/props/camera-alert.png",
-   "w": 200,
-   "h": 152
+   "w": 318,
+   "h": 272
   },
   "ep02:props:camera-normal": {
    "path": "ep02/props/camera-normal.png",
-   "w": 177,
-   "h": 141
+   "w": 263,
+   "h": 272
   },
   "ep02:props:cash": {
    "path": "ep02/props/cash.png",
-   "w": 133,
-   "h": 113
+   "w": 334,
+   "h": 234
   },
   "ep02:props:crate": {
    "path": "ep02/props/crate.png",
-   "w": 226,
-   "h": 156
+   "w": 347,
+   "h": 288
   },
   "ep02:props:door-closed": {
    "path": "ep02/props/door-closed.png",
-   "w": 196,
-   "h": 239
+   "w": 296,
+   "h": 315
   },
   "ep02:props:door-open": {
    "path": "ep02/props/door-open.png",
-   "w": 240,
-   "h": 245
+   "w": 299,
+   "h": 333
+  },
+  "ep02:props:flag-off": {
+   "path": "ep02/props/flag-off.png",
+   "w": 273,
+   "h": 346
+  },
+  "ep02:props:flag-on": {
+   "path": "ep02/props/flag-on.png",
+   "w": 269,
+   "h": 348
   },
   "ep02:props:gate-lowered": {
    "path": "ep02/props/gate-lowered.png",
-   "w": 189,
-   "h": 246
+   "w": 275,
+   "h": 289
   },
   "ep02:props:gate-raised": {
    "path": "ep02/props/gate-raised.png",
-   "w": 210,
-   "h": 169
+   "w": 264,
+   "h": 288
   },
   "ep02:props:gold-bar": {
    "path": "ep02/props/gold-bar.png",
-   "w": 135,
-   "h": 98
+   "w": 438,
+   "h": 277
   },
   "ep02:props:laser-off": {
    "path": "ep02/props/laser-off.png",
-   "w": 122,
-   "h": 133
+   "w": 273,
+   "h": 223
   },
   "ep02:props:laser-on": {
    "path": "ep02/props/laser-on.png",
-   "w": 133,
-   "h": 133
+   "w": 273,
+   "h": 223
+  },
+  "ep02:props:lever-off": {
+   "path": "ep02/props/lever-off.png",
+   "w": 218,
+   "h": 264
+  },
+  "ep02:props:lever-on": {
+   "path": "ep02/props/lever-on.png",
+   "w": 219,
+   "h": 226
   },
   "ep02:props:loot-bag": {
    "path": "ep02/props/loot-bag.png",
-   "w": 224,
-   "h": 160
+   "w": 515,
+   "h": 319
   },
   "ep02:props:panel-off": {
    "path": "ep02/props/panel-off.png",
-   "w": 149,
-   "h": 142
+   "w": 315,
+   "h": 343
   },
   "ep02:props:panel-on": {
    "path": "ep02/props/panel-on.png",
-   "w": 154,
-   "h": 142
+   "w": 317,
+   "h": 343
   },
   "ep02:props:portal": {
    "path": "ep02/props/portal.png",
-   "w": 302,
-   "h": 252
+   "w": 297,
+   "h": 307
   },
   "ep02:props:pressure-down": {
    "path": "ep02/props/pressure-down.png",
-   "w": 196,
-   "h": 75
+   "w": 311,
+   "h": 212
   },
   "ep02:props:pressure-up": {
    "path": "ep02/props/pressure-up.png",
-   "w": 198,
-   "h": 85
+   "w": 306,
+   "h": 149
   },
   "ep02:props:radio-off": {
    "path": "ep02/props/radio-off.png",
@@ -998,33 +1018,13 @@
   },
   "ep02:props:vent-closed": {
    "path": "ep02/props/vent-closed.png",
-   "w": 169,
-   "h": 145
+   "w": 317,
+   "h": 247
   },
   "ep02:props:vent-open": {
    "path": "ep02/props/vent-open.png",
-   "w": 180,
-   "h": 145
-  },
-  "ep02:props:flag-off": {
-   "path": "ep02/props/flag-off.png",
-   "w": 181,
-   "h": 262
-  },
-  "ep02:props:flag-on": {
-   "path": "ep02/props/flag-on.png",
-   "w": 230,
-   "h": 273
-  },
-  "ep02:props:lever-off": {
-   "path": "ep02/props/lever-off.png",
-   "w": 182,
-   "h": 77
-  },
-  "ep02:props:lever-on": {
-   "path": "ep02/props/lever-on.png",
-   "w": 194,
-   "h": 135
+   "w": 328,
+   "h": 296
   }
  },
  "skins": {
@@ -1035,6 +1035,37 @@
     "footY": 119,
     "validated": true,
     "anims": {
+     "carry": [
+      "carry-00.png",
+      "carry-01.png",
+      "carry-02.png",
+      "carry-03.png"
+     ],
+     "cheer": [
+      "cheer-00.png",
+      "cheer-01.png",
+      "cheer-02.png",
+      "cheer-03.png",
+      "cheer-04.png"
+     ],
+     "climb": [
+      "climb-00.png",
+      "climb-01.png",
+      "climb-02.png",
+      "climb-03.png"
+     ],
+     "down": [
+      "down-00.png",
+      "down-01.png",
+      "down-02.png",
+      "down-03.png"
+     ],
+     "fall": [
+      "fall-00.png",
+      "fall-01.png",
+      "fall-02.png",
+      "fall-03.png"
+     ],
      "idle": [
       "idle-00.png",
       "idle-01.png",
@@ -1044,13 +1075,20 @@
       "jump-00.png",
       "jump-01.png",
       "jump-02.png",
-      "jump-03.png"
+      "jump-03.png",
+      "jump-04.png"
+     ],
+     "lever": [
+      "lever-00.png",
+      "lever-01.png",
+      "lever-02.png"
      ],
      "run": [
       "run-00.png",
       "run-01.png",
       "run-02.png",
-      "run-03.png"
+      "run-03.png",
+      "run-04.png"
      ],
      "walk": [
       "walk-00.png",
@@ -1059,8 +1097,8 @@
       "walk-03.png"
      ]
     },
-    "detected": 15,
-    "expected": 15
+    "detected": 41,
+    "expected": 41
    },
    "nail": {
     "frameWidth": 138,
@@ -1068,6 +1106,37 @@
     "footY": 119,
     "validated": true,
     "anims": {
+     "carry": [
+      "carry-00.png",
+      "carry-01.png",
+      "carry-02.png",
+      "carry-03.png"
+     ],
+     "cheer": [
+      "cheer-00.png",
+      "cheer-01.png",
+      "cheer-02.png",
+      "cheer-03.png",
+      "cheer-04.png"
+     ],
+     "climb": [
+      "climb-00.png",
+      "climb-01.png",
+      "climb-02.png",
+      "climb-03.png"
+     ],
+     "down": [
+      "down-00.png",
+      "down-01.png",
+      "down-02.png",
+      "down-03.png"
+     ],
+     "fall": [
+      "fall-00.png",
+      "fall-01.png",
+      "fall-02.png",
+      "fall-03.png"
+     ],
      "idle": [
       "idle-00.png",
       "idle-01.png",
@@ -1077,13 +1146,20 @@
       "jump-00.png",
       "jump-01.png",
       "jump-02.png",
-      "jump-03.png"
+      "jump-03.png",
+      "jump-04.png"
+     ],
+     "lever": [
+      "lever-00.png",
+      "lever-01.png",
+      "lever-02.png"
      ],
      "run": [
       "run-00.png",
       "run-01.png",
       "run-02.png",
-      "run-03.png"
+      "run-03.png",
+      "run-04.png"
      ],
      "walk": [
       "walk-00.png",
@@ -1092,8 +1168,8 @@
       "walk-03.png"
      ]
     },
-    "detected": 15,
-    "expected": 15
+    "detected": 41,
+    "expected": 41
    },
    "lea": {
     "frameWidth": 138,
@@ -1101,6 +1177,37 @@
     "footY": 119,
     "validated": true,
     "anims": {
+     "carry": [
+      "carry-00.png",
+      "carry-01.png",
+      "carry-02.png",
+      "carry-03.png"
+     ],
+     "cheer": [
+      "cheer-00.png",
+      "cheer-01.png",
+      "cheer-02.png",
+      "cheer-03.png",
+      "cheer-04.png"
+     ],
+     "climb": [
+      "climb-00.png",
+      "climb-01.png",
+      "climb-02.png",
+      "climb-03.png"
+     ],
+     "down": [
+      "down-00.png",
+      "down-01.png",
+      "down-02.png",
+      "down-03.png"
+     ],
+     "fall": [
+      "fall-00.png",
+      "fall-01.png",
+      "fall-02.png",
+      "fall-03.png"
+     ],
      "idle": [
       "idle-00.png",
       "idle-01.png",
@@ -1110,13 +1217,20 @@
       "jump-00.png",
       "jump-01.png",
       "jump-02.png",
-      "jump-03.png"
+      "jump-03.png",
+      "jump-04.png"
+     ],
+     "lever": [
+      "lever-00.png",
+      "lever-01.png",
+      "lever-02.png"
      ],
      "run": [
       "run-00.png",
       "run-01.png",
       "run-02.png",
-      "run-03.png"
+      "run-03.png",
+      "run-04.png"
      ],
      "walk": [
       "walk-00.png",
@@ -1125,8 +1239,8 @@
       "walk-03.png"
      ]
     },
-    "detected": 15,
-    "expected": 15
+    "detected": 41,
+    "expected": 41
    },
    "tom": {
     "frameWidth": 138,
@@ -1134,6 +1248,37 @@
     "footY": 119,
     "validated": true,
     "anims": {
+     "carry": [
+      "carry-00.png",
+      "carry-01.png",
+      "carry-02.png",
+      "carry-03.png"
+     ],
+     "cheer": [
+      "cheer-00.png",
+      "cheer-01.png",
+      "cheer-02.png",
+      "cheer-03.png",
+      "cheer-04.png"
+     ],
+     "climb": [
+      "climb-00.png",
+      "climb-01.png",
+      "climb-02.png",
+      "climb-03.png"
+     ],
+     "down": [
+      "down-00.png",
+      "down-01.png",
+      "down-02.png",
+      "down-03.png"
+     ],
+     "fall": [
+      "fall-00.png",
+      "fall-01.png",
+      "fall-02.png",
+      "fall-03.png"
+     ],
      "idle": [
       "idle-00.png",
       "idle-01.png",
@@ -1143,13 +1288,20 @@
       "jump-00.png",
       "jump-01.png",
       "jump-02.png",
-      "jump-03.png"
+      "jump-03.png",
+      "jump-04.png"
+     ],
+     "lever": [
+      "lever-00.png",
+      "lever-01.png",
+      "lever-02.png"
      ],
      "run": [
       "run-00.png",
       "run-01.png",
       "run-02.png",
-      "run-03.png"
+      "run-03.png",
+      "run-04.png"
      ],
      "walk": [
       "walk-00.png",
@@ -1158,8 +1310,8 @@
       "walk-03.png"
      ]
     },
-    "detected": 15,
-    "expected": 15
+    "detected": 41,
+    "expected": 41
    }
   }
  }

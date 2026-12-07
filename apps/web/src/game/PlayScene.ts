@@ -28,11 +28,12 @@ const PROPS: Record<string, Record<string, string>> = {
     portal: 'ep02:props:portal', crate: 'ep02:props:crate', gate: 'ep02:props:gate-lowered', ladder: 'ep02:terrain:ladder',
   },
 };
-// Hauteur (px de l'image source) du haut du plancher gris des passerelles ep02, sous la rambarde.
+// Hauteur (px de l'image après pipeline) du haut du plancher des passerelles ep02, sous la rambarde.
+// À remesurer si les passerelles sont redessinées : première ligne opaque sur plus de 80 % de la largeur sous la rambarde.
 const CATWALK_DECK: Record<string, number> = {
-  'ep02:terrain:bridge-small': 4,
-  'ep02:terrain:bridge-medium': 50,
-  'ep02:terrain:bridge-long': 53,
+  'ep02:terrain:bridge-small': 61,
+  'ep02:terrain:bridge-medium': 61,
+  'ep02:terrain:bridge-long': 64,
 };
 /** Terrains de l'épisode 2 dessinés en code : [corps, bord supérieur, liseré]. */
 const FLAT_SKINS: Record<string, [number, number, number]> = {
@@ -195,7 +196,9 @@ export class PlayScene extends Phaser.Scene {
     if (ex.kind === 'portal') {
       const glow = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h / 2, 'glow-purple').setScale(2.2).setBlendMode(Phaser.BlendModes.ADD).setDepth(-2));
       this.tweens.add({ targets: glow, alpha: 0.5, scale: 2.6, duration: 1100, yoyo: true, repeat: -1 });
-      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h, this.prop('portal')).setOrigin(0.5, 1).setDisplaySize(ex.w + 60, ex.h + 20).setDepth(-1));
+      this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h, this.prop('portal')).setOrigin(0.5, 1).setDepth(-1));
+      // ép. 1 : arche étirée sur la zone de sortie ; ép. 2 : ascenseur à l'échelle des héros (environ 2 fois leur taille)
+      if (this.art === 'ep01') this.exitSprite.setDisplaySize(ex.w + 60, ex.h + 20); else this.exitSprite.setScale(170 / this.exitSprite.height);
       this.lightSpots.push({ x: ex.x + ex.w / 2, y: ex.y + ex.h / 2, r: 360 });
     } else {
       this.exitSprite = this.own(this.add.image(ex.x + ex.w / 2, ex.y + ex.h + 6, this.prop('doorClosed')).setOrigin(0.5, 1).setDepth(-1));
@@ -346,7 +349,7 @@ export class PlayScene extends Phaser.Scene {
         const deck = CATWALK_DECK[key] ?? 0;
         const img = this.own(this.add.image(x + w / 2, y, key).setOrigin(0.5, 0).setDepth(2));
         const sx = (w + 16) / img.width;
-        const sy = Math.min(sx, 0.55);
+        const sy = Math.min(sx, 0.4); // garde-corps à hauteur de taille, structure sous le plancher pas trop épaisse
         img.setScale(sx, sy);
         img.y = y - deck * sy + 1;
         return;
@@ -410,14 +413,16 @@ export class PlayScene extends Phaser.Scene {
       this.spikes.set(s.id, t);
     }
     for (const p of entitiesOf(z, 'plate')) {
-      const w = (p.w ?? 90) + 20;
+      // ép. 2 : dalle plus massive que la pierre de l'ép. 1, à peine plus large que la zone de pression
+      const w = (p.w ?? 90) + (this.art === 'ep01' ? 20 : 6);
       const img = this.own(this.add.image(p.x + (p.w ?? 90) / 2, p.y + 4, this.prop('plateOff')).setOrigin(0.5, 1).setDepth(5));
       img.setScale(w / img.width);
       this.plates.set(p.id, img);
     }
     for (const l of entitiesOf(z, 'lever')) {
       const img = this.own(this.add.image(l.x, l.y + 4, this.prop('leverOff')).setOrigin(0.5, 1).setDepth(5));
-      img.setScale(84 / img.width);
+      // ép. 1 : levier couché (84 px de large) ; ép. 2 : levier debout, ramené à mi-hauteur d'un héros
+      img.setScale(this.art === 'ep01' ? 84 / img.width : 54 / img.height);
       this.levers.set(l.id, img);
     }
     for (const b of entitiesOf(z, 'brazier')) {
@@ -461,21 +466,21 @@ export class PlayScene extends Phaser.Scene {
     }
     for (const t of entitiesOf(z, 'terminal')) {
       const img = this.own(this.add.image(t.x, t.y + 2, 'ep02:props:panel-off').setOrigin(0.5, 1).setDepth(5));
-      img.setScale(70 / img.width);
+      img.setScale(54 / img.width);
       this.terminals.set(t.id, img);
     }
     for (const pn of entitiesOf(z, 'panel')) {
       const img = this.own(this.add.image(pn.x, pn.y + 2, 'ep02:props:panel-off').setOrigin(0.5, 1).setDepth(5).setTint(0xffc27a));
-      img.setScale(60 / img.width);
+      img.setScale(48 / img.width);
       const bar = this.own(this.add.graphics().setDepth(6));
       // éclair : distingue un panneau de sécurité (à activer ensemble) d'un terminal à pirater
       const bolt = this.own(this.add.graphics().setDepth(6));
       bolt.fillStyle(0xffd23f, 1).lineStyle(2, 0x2a1146, 1);
-      const bx = pn.x, by = pn.y - 86;
+      const bx = pn.x, by = pn.y - img.displayHeight - 30;
       const pts = [{ x: bx + 3, y: by }, { x: bx - 7, y: by + 13 }, { x: bx, y: by + 13 }, { x: bx - 3, y: by + 24 }, { x: bx + 8, y: by + 9 }, { x: bx + 1, y: by + 9 }];
       bolt.fillPoints(pts, true).strokePoints(pts, true);
       // panneau réservé aux grandes équipes : indiqué clairement pour qu'on ne le cherche pas à moins
-      const note = pn.minPlayers && pn.minPlayers > 1 ? this.own(this.add.text(pn.x, pn.y - 70, `${pn.minPlayers} joueurs et +`, {
+      const note = pn.minPlayers && pn.minPlayers > 1 ? this.own(this.add.text(pn.x, by - 4, `${pn.minPlayers} joueurs et +`, {
         fontFamily: 'Fredoka, system-ui', fontSize: '16px', color: '#d8d0ff', stroke: '#1a0f2e', strokeThickness: 4,
       }).setOrigin(0.5, 1).setDepth(6)) : null;
       this.panels.set(pn.id, { def: pn, img, bar, bolt, note });
