@@ -28,6 +28,12 @@ const PROPS: Record<string, Record<string, string>> = {
     portal: 'ep02:props:portal', crate: 'ep02:props:crate', gate: 'ep02:props:gate-lowered', ladder: 'ep02:terrain:ladder',
   },
 };
+// Hauteur (px de l'image source) du haut du plancher gris des passerelles ep02, sous la rambarde.
+const CATWALK_DECK: Record<string, number> = {
+  'ep02:terrain:bridge-small': 4,
+  'ep02:terrain:bridge-medium': 50,
+  'ep02:terrain:bridge-long': 53,
+};
 /** Terrains de l'épisode 2 dessinés en code : [corps, bord supérieur, liseré]. */
 const FLAT_SKINS: Record<string, [number, number, number]> = {
   concrete: [0x474c59, 0x8c93a3, 0x2c3039],
@@ -323,9 +329,13 @@ export class PlayScene extends Phaser.Scene {
       if (w > 780) { for (let px = x; px < x + w; px += 700) this.drawPlatform(px, y, Math.min(700, x + w - px), skin); return; }
       const key = w <= 250 ? 'ep02:terrain:bridge-small' : w <= 420 ? 'ep02:terrain:bridge-medium' : 'ep02:terrain:bridge-long';
       if (this.textures.exists(key)) {
-        const img = this.own(this.add.image(x + w / 2, y - 8, key).setOrigin(0.5, 0).setDepth(2));
+        // ligne (en px source) où commence le plancher gris : la rambarde jaune doit dépasser au-dessus
+        const deck = CATWALK_DECK[key] ?? 0;
+        const img = this.own(this.add.image(x + w / 2, y, key).setOrigin(0.5, 0).setDepth(2));
         const sx = (w + 16) / img.width;
-        img.setScale(sx, Math.min(sx, 0.55));
+        const sy = Math.min(sx, 0.55);
+        img.setScale(sx, sy);
+        img.y = y - deck * sy + 1;
         return;
       }
     }
