@@ -5,7 +5,7 @@
  */
 import { INTERACT_RANGE, PLAYER_H, PLAYER_W, TICK_RATE, WIPE_RESET_TICKS } from '../constants';
 import { overlaps, stepBody } from '../physics';
-import { BTN, type EntityDef, type LootType, type PlayerState } from '../types';
+import { BTN, type EntityDef, type HackMode, type LootType, type PlayerState } from '../types';
 import { buildCollider, entitiesOf, type World } from '../world';
 import {
   ALERT, ALERT_RATE, DOG_SMELL, DRONE_LIGHT, GUARD_SIGHT, alertDecayFactor, alertTier, depositNeed, hackHold, hackLength, hackSequence, hackTimeLimit,
@@ -29,10 +29,14 @@ export class AlertSystem implements EpisodeSystem {
   private floor = 0;
   constructor(private w: World) {}
 
+  /** Alarme déclenchée par l'intrigue (fragment retiré de son socle) : pas de retour au checkpoint. */
+  forced = false;
   get tier() { return alertTier(this.level); }
-  get alarm() { return !!this.w.zone.alarm; }
+  get alarm() { return !!this.w.zone.alarm || this.forced; }
 
-  reset() { this.level = this.alarm ? ALERT.max : 0; this.floor = 0; this.quiet = 0; }
+  reset() { this.forced = false; this.level = this.alarm ? ALERT.max : 0; this.floor = 0; this.quiet = 0; }
+  /** Alarme sans élimination : toute la sécurité est en alerte maximale jusqu'à la fin de la zone. */
+  trigger(x?: number, y?: number) { this.forced = true; this.level = ALERT.max; this.w.events.push({ t: 'relic', x, y }); }
   checkpointReset() { this.floor = 25; this.level = this.floor; this.quiet = 0; }
 
   /** Ajoute de l'alerte. À 100 : alarme, toute l'équipe revient au checkpoint. */
@@ -126,7 +130,11 @@ export class DetectionSystem implements EpisodeSystem {
           const bottom = e.y + e.h;
           return Math.abs(pe.x - ex) < DRONE_LIGHT.halfWidth && pe.y > bottom && pe.y - bottom < DRONE_LIGHT.depth && lineOfSight(ex, bottom, pe.x, pe.y, solids);
         });
-        if (t) spot(e.id, ALERT_RATE.drone, ex, e.y + e.h);
+        if (t) {
+          spot(e.id, ALERT_RATE.drone, ex, e.y + e.h);
+          // pendant la fuite, le drone guide la police : elle accélère tant qu'il éclaire quelqu'un
+          if (this.alert?.alarm) w.chaseBoost = 30;
+        }
       } else if (e.type === 'dog') {
         // le flair ne se trompe pas de cachette : seuls les conduits protègent d'un chien
         const t = [...w.players.values()].find((p) => p.status === 'alive' && !p.busy?.startsWith('vent:')
@@ -170,8 +178,11 @@ export class LaserSystem implements EpisodeSystem {
 /* ================================================================== */
 /* Piratage : séquence de flèches au terminal                          */
 /* ================================================================== */
-interface HackRun { term: string; seq: string; progress: number; timer: number }
+interface HackRun { term: string; seq: string; progress: number; timer: number; limit: number; mode: HackMode; reveal: number }
 const KEY_BITS: Record<HackKey, number> = { U: BTN.up, D: BTN.down, L: BTN.left, R: BTN.right };
+const OPPOSITE: Record<HackKey, HackKey> = { U: 'D', D: 'U', L: 'R', R: 'L' };
+/** Mode mémoire : la séquence reste affichée ce temps-là (ticks), puis elle est masquée. */
+export const MEMORY_REVEAL = 150;
 
 export class HackingSystem implements EpisodeSystem {
   readonly id = 'hacking' as const;
@@ -195,19 +206,28 @@ export class HackingSystem implements EpisodeSystem {
     if (!t || p.carrying || this.w.switches.has(t.id)) return false;
     if ([...this.runs.values()].some((r) => r.term === t.id)) return false; // un seul pirate par terminal
     const attempt = this.attempts.get(t.id) ?? 0;
-    const len = hackLength(t.length, this.w.solo);
-    this.runs.set(p.id, { term: t.id, seq: hackSequence(t.id, attempt, len), progress: 0, timer: hackTimeLimit(len, this.w.solo) });
+    const run = { term: t.id, seq: '', progress: 0, timer: 0, limit: 0, mode: t.mode ?? 'arrows', reveal: 0 };
+    this.restart(run, t, attempt);
+    this.runs.set(p.id, run);
     p.busy = 'hack:' + t.id; p.vx = 0;
     this.w.events.push({ t: 'hack', p: p.id, e: t.id });
     return true;
+  }
+
+  /** Nouvelle séquence (début ou après une erreur). En mode mémoire, le temps d'observation s'ajoute au chrono. */
+  private restart(r: HackRun, t: Ent<'terminal'>, attempt: number) {
+    const len = hackLength(t.length, this.w.solo);
+    r.seq = hackSequence(t.id, attempt, len); r.progress = 0;
+    r.reveal = r.mode === 'memory' ? MEMORY_REVEAL : 0;
+    r.limit = hackTimeLimit(len, this.w.solo) + r.reveal;
+    r.timer = r.limit;
   }
 
   private fail(p: PlayerState, r: HackRun) {
     const n = (this.attempts.get(r.term) ?? 0) + 1;
     this.attempts.set(r.term, n);
     const t = entitiesOf(this.w.zone, 'terminal').find((x) => x.id === r.term)!;
-    const len = hackLength(t.length, this.w.solo);
-    r.seq = hackSequence(r.term, n, len); r.progress = 0; r.timer = hackTimeLimit(len, this.w.solo);
+    this.restart(r, t, n);
     this.w.events.push({ t: 'hackfail', p: p.id, e: r.term });
     this.w.system<AlertSystem>('alert')?.raise(ALERT.hackFail);
   }
@@ -218,9 +238,13 @@ export class HackingSystem implements EpisodeSystem {
     const pressed = bits & ~prev;
     // E ou saut : abandonner (la progression est perdue)
     if (pressed & (BTN.interact | BTN.jump)) { this.stop(p.id); return; }
-    const want = KEY_BITS[r.seq[r.progress] as HackKey];
+    // miroir : il faut taper la direction opposée à celle affichée
+    const shown = r.seq[r.progress] as HackKey;
+    const want = KEY_BITS[r.mode === 'mirror' ? OPPOSITE[shown] : shown];
     const arrows = pressed & (BTN.up | BTN.down | BTN.left | BTN.right);
     if (!arrows) return;
+    // mémoire : la séquence disparaît dès la première touche (on la tape de tête)
+    r.reveal = 0;
     if (arrows === want) {
       r.progress++;
       if (r.progress >= r.seq.length) {
@@ -238,6 +262,7 @@ export class HackingSystem implements EpisodeSystem {
     for (const [pid, r] of [...this.runs]) {
       const p = this.w.players.get(pid);
       if (!p || p.status !== 'alive' || p.busy !== 'hack:' + r.term) { this.stop(pid); continue; }
+      if (r.reveal > 0) r.reveal--;
       if (--r.timer <= 0) this.fail(p, r);
     }
     for (const [id, left] of [...this.holds]) {
@@ -248,7 +273,7 @@ export class HackingSystem implements EpisodeSystem {
 
   snapshot() {
     return {
-      runs: [...this.runs].map(([pid, r]) => [pid, r.term, r.seq, r.progress, r.timer]),
+      runs: [...this.runs].map(([pid, r]) => [pid, r.term, r.seq, r.progress, r.timer, r.mode, r.reveal, r.limit]),
       holds: [...this.holds].map(([id, t]) => [id, t]),
     };
   }
@@ -422,5 +447,23 @@ export class VentSystem implements EpisodeSystem {
         this.w.events.push({ t: 'vent', p: p.id, x: tr.to.x, y: tr.to.y });
       }
     }
+  }
+}
+
+/* ================================================================== */
+/* Fragment de télécommande : le prendre déclenche l'alarme            */
+/* ================================================================== */
+export class RelicSystem implements EpisodeSystem {
+  readonly id = 'relic' as const;
+  constructor(private w: World) {}
+
+  interact(p: PlayerState) {
+    const r = entitiesOf(this.w.zone, 'relic').find((x) => !this.w.switches.has(x.id) && near(p, x.x, x.y - 40, 70));
+    if (!r || p.carrying) return false;
+    this.w.switches.add(r.id);
+    p.actionTimer = 24;
+    this.w.events.push({ t: 'pickup', p: p.id, e: r.id, x: r.x, y: r.y });
+    this.w.system<AlertSystem>('alert')?.trigger(r.x, r.y);
+    return true;
   }
 }

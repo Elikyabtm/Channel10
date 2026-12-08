@@ -69,6 +69,8 @@ export class PlayScene extends Phaser.Scene {
   torches = new Map<string, Phaser.GameObjects.Container>();
   levers = new Map<string, Phaser.GameObjects.Image>();
   plates = new Map<string, Phaser.GameObjects.Image>();
+  private belts: { t: Phaser.GameObjects.TileSprite; speed: number }[] = [];
+  private leverBars!: Phaser.GameObjects.Graphics;
   braziers = new Map<string, { off: Phaser.GameObjects.Image; on: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; embers: Phaser.GameObjects.Particles.ParticleEmitter }>();
   checkpoints = new Map<string, Phaser.GameObjects.Image>();
   gates = new Map<string, Phaser.GameObjects.Image>();
@@ -83,6 +85,8 @@ export class PlayScene extends Phaser.Scene {
   loot = new Map<string, Phaser.GameObjects.Image>();
   deposits = new Map<string, Phaser.GameObjects.Text>();
   vents = new Map<string, Phaser.GameObjects.Image>();
+  /** Fragment de télécommande sur son socle (dessiné en code : aucun visuel fourni). */
+  relics = new Map<string, Phaser.GameObjects.Container>();
   marks = new Map<string, Phaser.GameObjects.Text>();
   cones: Phaser.GameObjects.Graphics | null = null;
   police: Phaser.GameObjects.Container | null = null;
@@ -160,14 +164,15 @@ export class PlayScene extends Phaser.Scene {
     for (const o of this.zoneObjects) o.destroy();
     this.zoneObjects = [];
     for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes,
-      this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks] as Map<string, unknown>[]) m.clear();
-    this.cones = null; this.police = null; this.occluders = [];
+      this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks, this.relics] as Map<string, unknown>[]) m.clear();
+    this.cones = null; this.police = null; this.occluders = []; this.belts = [];
     this.exitSprite = null; this.chaseWall = null; this.chaseBody = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
   }
   private own<T extends Phaser.GameObjects.GameObject>(o: T): T { this.zoneObjects.push(o); return o; }
 
   buildZone(index: number) {
     this.clearZone();
+    this.leverBars = this.own(this.add.graphics().setDepth(30));
     this.builtZone = index;
     const z = this.zone = this.ctrl.zoneDef(index);
     const cam = this.cameras.main;
@@ -187,7 +192,8 @@ export class PlayScene extends Phaser.Scene {
 
     for (const d of z.decor.filter((x) => x.depth !== 'front')) this.decor(d.key, d.x, d.y, d.w, d.flip, -5, d.alpha);
     for (const s of z.solids) this.drawSolid(s.x, s.y, s.w, s.h, s.skin);
-    for (const p of z.platforms) this.drawPlatform(p.x, p.y, p.w, p.skin);
+    for (const p of z.platforms) { this.drawPlatform(p.x, p.y, p.w, p.skin); if (p.belt) this.drawBelt(p.x, p.y, p.w, p.belt); }
+    for (const s of z.solids) if (s.belt) this.drawBelt(s.x, s.y, s.w, s.belt);
     this.buildEntities(z);
     for (const d of z.decor.filter((x) => x.depth === 'front')) this.decor(d.key, d.x, d.y, d.w, d.flip, 40, d.alpha);
 
@@ -337,6 +343,21 @@ export class PlayScene extends Phaser.Scene {
       for (let px = x + 12; px < x + w - 6; px += 40) g.fillCircle(px, y + 6, 2.5);
       if (h > 40) for (let py = y + 50; py < y + h - 10; py += 80) g.fillStyle(line, 0.7).fillRect(x + 6, py, w - 12, 3);
     }
+  }
+
+  /** Tapis roulant : chevrons qui défilent dans le sens du tapis, posés sur le plancher. */
+  private drawBelt(x: number, y: number, w: number, speed: number) {
+    const key = speed > 0 ? 'belt-r' : 'belt-l';
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      g.fillStyle(0x1d2028, 1).fillRect(0, 0, 32, 12);
+      g.fillStyle(0xffc23a, 1);
+      if (speed > 0) { g.fillTriangle(6, 1, 16, 6, 6, 11); g.fillTriangle(18, 1, 28, 6, 18, 11); }
+      else { g.fillTriangle(16, 1, 6, 6, 16, 11); g.fillTriangle(28, 1, 18, 6, 28, 11); }
+      g.generateTexture(key, 32, 12); g.destroy();
+    }
+    const t = this.own(this.add.tileSprite(x, y - 2, w, 12, key).setOrigin(0, 0).setDepth(3).setAlpha(0.95));
+    this.belts.push({ t, speed });
   }
 
   private drawPlatform(x: number, y: number, w: number, skin: string) {
@@ -503,6 +524,23 @@ export class PlayScene extends Phaser.Scene {
       img.setScale(78 / img.width);
       this.vents.set(v.id, img);
     }
+    for (const r of entitiesOf(z, 'relic')) {
+      // socle en marbre et vitrine, fragment de télécommande (boîtier noir, antenne, voyant rouge)
+      const base = this.own(this.add.graphics().setDepth(5));
+      base.fillStyle(0x2b2730, 1).fillRect(r.x - 30, r.y - 64, 60, 64);
+      base.fillStyle(0xd8d0c4, 1).fillRect(r.x - 36, r.y - 70, 72, 10).fillRect(r.x - 34, r.y - 8, 68, 8);
+      base.lineStyle(3, 0x1a0f2e, 1).strokeRect(r.x - 30, r.y - 64, 60, 64);
+      const glow = this.add.image(0, 0, 'glow-purple').setScale(0.5).setBlendMode(Phaser.BlendModes.ADD);
+      const dev = this.add.graphics();
+      dev.fillStyle(0x1a1a22, 1).fillRoundedRect(-13, -20, 26, 40, 5);
+      dev.lineStyle(3, 0xffc23a, 1).strokeRoundedRect(-13, -20, 26, 40, 5);
+      dev.fillStyle(0xff3040, 1).fillCircle(0, -9, 4);
+      dev.fillStyle(0x6c6c7c, 1).fillCircle(-5, 4, 3).fillCircle(5, 4, 3).fillCircle(0, 12, 3);
+      dev.lineStyle(3, 0x1a1a22, 1).lineBetween(8, -20, 12, -32);
+      const c = this.own(this.add.container(r.x, r.y - 98, [glow, dev]).setDepth(6));
+      this.tweens.add({ targets: c, y: r.y - 106, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.relics.set(r.id, c);
+    }
   }
 
   /* ------------------------------ mise à jour ------------------------------ */
@@ -517,6 +555,18 @@ export class PlayScene extends Phaser.Scene {
     // interrupteurs et mécanismes
     for (const [id, img] of this.plates) img.setTexture(this.prop(st.switches.has(id) ? 'plateOn' : 'plateOff'));
     for (const [id, img] of this.levers) img.setTexture(this.prop(st.switches.has(id) ? 'leverOn' : 'leverOff'));
+    for (const [id, c] of this.relics) c.setVisible(!st.switches.has(id));
+    // leviers temporisés : jauge qui se vide au-dessus du levier
+    this.leverBars.clear();
+    for (const [id, left, total] of st.timers) {
+      const l = this.zone.entities.find((e) => e.id === id) as Ent<'lever'> | undefined;
+      if (!l) continue;
+      const frac = Math.max(0, Math.min(1, left / total));
+      const bx = l.x - 30, by = l.y - 78;
+      this.leverBars.fillStyle(0x000000, 0.55).fillRect(bx - 2, by - 2, 64, 11);
+      this.leverBars.fillStyle(frac > 0.3 ? 0xffc23a : 0xff5050, 1).fillRect(bx, by, 60 * frac, 7);
+    }
+    for (const b of this.belts) b.t.tilePositionX -= (b.speed * this.game.loop.delta) / 1000;
     for (const [id, b] of this.braziers) {
       const lit = st.switches.has(id);
       b.on.setVisible(lit); b.off.setVisible(!lit); b.glow.setVisible(lit); b.embers.emitting = lit;
@@ -584,8 +634,17 @@ export class PlayScene extends Phaser.Scene {
         img.setDisplaySize(CRATE_SIZE + 6, CRATE_SIZE + 6);
         this.crates.set(c.id, img);
       }
+      const carrier = c.carriedBy ? st.players.find((p) => p.id === c.carriedBy) : null;
+      // tenue d'épisode : les dessins de portage ont les bras tendus mais vides, la caisse est dessinée ici
+      if (carrier && skinOwner(this.manifest, carrier.avatar, this.ctrl.episode.skin).includes('@')) {
+        const size = 52;
+        img.setDisplaySize(size, size).setDepth(19).setVisible(carrier.status === 'alive');
+        img.setPosition(carrier.x + PLAYER_W / 2 + carrier.facing * 20 - size / 2, carrier.y + PLAYER_H - 44 - size / 2);
+        continue;
+      }
+      img.setDisplaySize(CRATE_SIZE + 6, CRATE_SIZE + 6).setDepth(8);
       img.setPosition(c.x - 3, c.y - 6);
-      img.setVisible(!c.carriedBy); // portée : dessinée dans l'animation « carry » du personnage
+      img.setVisible(!c.carriedBy); // portée : dessinée dans l'animation « carry » de la tenue de base
     }
   }
 
@@ -978,6 +1037,7 @@ export class PlayScene extends Phaser.Scene {
       case 'laser': sfx.laser(); if (isMe) this.flash(120, 255, 40, 60); break;
       case 'hack': if (isMe) sfx.key(); break;
       case 'hackfail': sfx.error(); if (isMe) shake(160, 0.006); break;
+      case 'relic': sfx.alarm(); shake(600, 0.008); this.flash(260, 255, 30, 30); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… ALARME !', '#ff4040'); break;
       case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;
       case 'panel': sfx.lever(); break;
       case 'sync': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Panneaux synchronisés !', '#6dff9b'); break;

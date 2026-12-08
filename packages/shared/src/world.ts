@@ -54,8 +54,11 @@ export function drawbridgeRects(d: Ent<'drawbridge'>, open: number): { solid: Re
 }
 
 export function buildCollider(zone: ZoneDef, v: DynView, selfId: string | null): Collider {
-  const solids: SolidRef[] = zone.solids.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h }));
-  const platforms: SolidRef[] = zone.platforms.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h }));
+  // tapis roulants : la référence porte la vitesse, appliquée par stepPlayerMovement (serveur et prédiction à l'identique)
+  const belt = (s: { belt?: number }) => (s.belt ? { ref: 'belt:' + s.belt } : {});
+  // les tapis roulants d'abord : posés sur le sol plein, ils doivent l'emporter comme sol sous les pieds
+  const solids: SolidRef[] = [...zone.solids].sort((a, b) => (b.belt ? 1 : 0) - (a.belt ? 1 : 0)).map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, ...belt(s) }));
+  const platforms: SolidRef[] = zone.platforms.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, ...belt(s) }));
   for (const g of entitiesOf(zone, 'gate')) {
     const r = gateRect(g, v.gates[g.id] ?? 0);
     if (r) solids.push(r);
@@ -98,7 +101,7 @@ export const ENEMY_STATS: Record<EnemyType, EnemyStats> = {
   'ice-warrior': { w: 52, h: 92, speed: 60, stompable: true, hp: 2 },
   'ice-king': { w: 70, h: 110, speed: 0, stompable: false, hp: 99, leadsChase: true },
   // épisode 2
-  guard: { w: 44, h: 90, speed: 62, stompable: true, hp: 1, corpse: true, chaseMul: 2 },
+  guard: { w: 40, h: 82, speed: 62, stompable: true, hp: 1, corpse: true, chaseMul: 2 },
   dog: { w: 70, h: 56, speed: 80, stompable: false, hp: 99, chaseMul: 2.3 },
   drone: { w: 96, h: 44, speed: 90, stompable: false, hp: 99, flying: true, harmless: true },
   police: { w: 60, h: 96, speed: 0, stompable: false, hp: 99, leadsChase: true },
@@ -136,11 +139,15 @@ export class World {
   activeCheckpoint: string | null = null;
   chaseX = 0;
   chaseOn = false;
+  /** Ticks restants pendant lesquels la poursuite accélère (repéré par un drone pendant la fuite). */
+  chaseBoost = 0;
   events: GameEvent[] = [];
   /** Où une torche tombée dans l'eau / le vide revient : dernier brasero allumé avec elle (sinon sa place d'origine). */
   torchHome = new Map<string, { x: number; y: number }>();
   /** Torche tenue par un joueur au moment de sa mort : elle lui est rendue à la réapparition si personne ne l'a prise. */
   private torchAtDeath = new Map<string, string>();
+  /** Leviers temporisés en cours : ticks restants. */
+  leverTimers = new Map<string, number>();
   /** Dernier retour volontaire au checkpoint (tick), pour éviter les abus. */
   private lastCpReturn = new Map<string, number>();
   /** Touches du tick précédent d'un joueur occupé (fronts montants côté système). */
@@ -222,11 +229,13 @@ export class World {
     this.torchAtDeath.clear();
     this.switches = new Set(entitiesOf(z, 'brazier').filter((b) => b.lit).map((b) => b.id));
     if (this.solo) this.switches.add(SOLO_SWITCH);
+    this.leverTimers.clear();
     this.gates = {};
     for (const g of [...entitiesOf(z, 'gate'), ...entitiesOf(z, 'drawbridge')]) this.gates[g.id] = 0;
     this.activeCheckpoint = null;
     this.chaseX = 0;
     this.chaseOn = false;
+    this.chaseBoost = 0;
     this.phase = 'playing';
     this.phaseTimer = 0;
     this.wipeMode = 'zone';
@@ -268,6 +277,9 @@ export class World {
       p.status = 'alive'; p.hp = PLAYER_MAX_HP; p.invul = INVUL_TICKS; p.statusTimer = 0; p.reviveProgress = 0;
       this.placeAtSpawn(p, this.spawnPoint(p.slot));
     }
+    // les leviers temporisés retombent : il faudra les relancer
+    for (const id of this.leverTimers.keys()) this.switches.delete(id);
+    this.leverTimers.clear();
     for (const s of this.systems) s.checkpointReset?.();
     this.phase = 'playing'; this.phaseTimer = 0; this.wipeMode = 'zone';
   }
@@ -380,8 +392,10 @@ export class World {
         const crate = this.crates.find((c) => !c.carriedBy && near(c.x + CRATE_SIZE / 2, c.y + CRATE_SIZE / 2, INTERACT_RANGE + 10) && !this.somethingOnCrate(c));
         const torch = this.torches.find((t) => !t.holder && near(t.x, t.y - 30, 80));
         if (lever && !this.switches.has(lever.id)) {
-          // levier persistant : une fois activé il reste activé (aucun softlock possible)
+          // levier persistant : une fois activé il reste activé (aucun softlock possible) ;
+          // levier temporisé : il retombe après `hold` ticks (allongé en solo, où l'on enchaîne seul les actions)
           this.switches.add(lever.id); p.actionTimer = 24;
+          if (lever.hold) this.leverTimers.set(lever.id, this.timedHold(lever.hold));
           this.events.push({ t: 'lever', p: p.id, e: lever.id, x: lever.x, y: lever.y });
         } else if (torch) {
           torch.holder = p.id; p.carrying = 'torch:' + torch.id;
@@ -491,10 +505,22 @@ export class World {
     }
   }
 
+  /** Durée d'un levier temporisé : plus longue en solo et à mesure que l'équipe grandit (plus loin à courir à plusieurs, rien à attendre seul). */
+  timedHold(hold: number) { return this.solo ? hold * 2 : hold; }
+
   private updateSwitches() {
     // interrupteurs virtuels « au moins N joueurs » : énigmes adaptées à l'effectif
     const n = this.activePlayers().length;
     for (const k of [2, 3, 4] as const) { if (n >= k) this.switches.add(playersSwitch(k)); else this.switches.delete(playersSwitch(k)); }
+    // horloges : grilles et portes à cycle
+    for (const c of entitiesOf(this.zone, 'clock')) {
+      if ((this.tick + (c.offset ?? 0)) % c.period < c.activeTicks) this.switches.add(c.id); else this.switches.delete(c.id);
+    }
+    // leviers temporisés
+    for (const [id, left] of [...this.leverTimers]) {
+      if (left <= 1) { this.leverTimers.delete(id); this.switches.delete(id); this.events.push({ t: 'gate', e: id }); }
+      else this.leverTimers.set(id, left - 1);
+    }
     // les plaques sont recalculées à chaque tick ; leviers/braseros/checkpoints sont persistants
     for (const pl of entitiesOf(this.zone, 'plate')) {
       const r = { x: pl.x, y: pl.y - 10, w: pl.w ?? 90, h: 14 };
@@ -659,7 +685,9 @@ export class World {
       }
       return;
     }
-    this.chaseX = Math.min(c.maxX, this.chaseX + c.speed / TICK_RATE);
+    const boost = this.chaseBoost > 0 ? 1.3 : 1;
+    if (this.chaseBoost > 0) this.chaseBoost--;
+    this.chaseX = Math.min(c.maxX, this.chaseX + (c.speed * boost) / TICK_RATE);
     for (const p of this.players.values()) {
       if ((p.status === 'alive' || p.status === 'down') && p.x + PLAYER_W * 0.6 < this.chaseX) this.kill(p);
     }
@@ -849,6 +877,10 @@ export class World {
       phase: this.phase,
       phaseTimer: this.phaseTimer,
       stats: this.phase === 'victory' ? { ...this.stats } : undefined,
+      tm: this.leverTimers.size ? [...this.leverTimers].map(([id, t]) => {
+        const l = this.zone.entities.find((e) => e.id === id) as Ent<'lever'>;
+        return [id, t, this.timedHold(l.hold ?? t)] as [string, number, number];
+      }) : undefined,
       sys: this.systems.length ? Object.fromEntries(this.systems.filter((s) => s.snapshot).map((s) => [s.id, s.snapshot!()])) : undefined,
     };
   }

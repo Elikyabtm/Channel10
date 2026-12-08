@@ -26,7 +26,7 @@ describe('architecture : systèmes par épisode', () => {
     expect(w1.systems).toHaveLength(0);
     expect(w1.snapshot().sys).toBeUndefined();
     const w2 = world(2, 0).w;
-    expect(w2.systems.map((s) => s.id)).toEqual(['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents']);
+    expect(w2.systems.map((s) => s.id)).toEqual(['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents', 'relic']);
     expect(Object.keys(w2.snapshot().sys!)).toEqual(expect.arrayContaining(['alert', 'detection', 'hacking', 'panels', 'loot']));
   });
 

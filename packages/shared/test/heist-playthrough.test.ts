@@ -41,7 +41,9 @@ function hack(pl: Pilot, id: string) {
   press(pl, id);
   const run = pl.w.system<HackingSystem>('hacking')!.runs.get(id);
   expect(run, `${id} devrait pirater`).toBeTruthy();
-  for (const k of run!.seq) { pl.w.step({ [id]: KEY[k] }); pl.w.step({}); }
+  const flip: Record<string, string> = { U: 'D', D: 'U', L: 'R', R: 'L' };
+  if (run!.mode === 'memory') expect(run!.reveal).toBeGreaterThan(0); // la séquence n'est montrée qu'un temps
+  for (const k of run!.seq) { pl.w.step({ [id]: KEY[run!.mode === 'mirror' ? flip[k]! : k] }); pl.w.step({}); }
   expect(pl.w.switches.has(run!.term)).toBe(true);
 }
 
@@ -53,6 +55,17 @@ function passLaser(pl: Pilot, laserId: string, ids = pl.ids) {
   const clear = () => { for (let t = 0; t < cross; t++) if (laserActive(l, pl.w.tick + t, pl.w.switches)) return false; return true; };
   waitFor(pl, `fenêtre ${laserId}`, clear, [], 600);
   regroup(pl, `après ${laserId}`, l.x + 60 + 40 * (ids.length - 1), { ids, gap: -40, noJump: true }, 600);
+}
+
+/** Franchir une grille cyclique : attendre (accroupis à `waitX`) qu'elle vienne de s'ouvrir, puis passer. */
+function passClock(pl: Pilot, gateId: string, waitX: number, afterX: number) {
+  const w = pl.w;
+  const g = entitiesOf(w.zone, 'gate').find((x) => x.id === gateId)!;
+  const clock = entitiesOf(w.zone, 'clock').find((c) => g.open && 'on' in g.open && c.id === g.open.on)!;
+  regroup(pl, `avant ${gateId}`, waitX, { noJump: true, gap: -30 });
+  waitFor(pl, `${gateId} s'ouvre`, () => (w.tick + (clock.offset ?? 0)) % clock.period === 2, pl.ids, clock.period + 10);
+  pl.until(`grille ${gateId} levée`, {}, () => (w.gates[gateId] ?? 0) >= 100, 120);
+  regroup(pl, `après ${gateId}`, afterX, { noJump: true }, 900);
 }
 
 /** Tous à la sortie : attendre le changement de zone (ou la victoire). */
@@ -170,11 +183,23 @@ function lasers(pl: Pilot) {
   // pousser la caisse sur la dalle : le rideau laser se coupe
   regroup(pl, 'derrière la caisse', 1700, { noJump: true });
   pl.until('pousser la caisse', { p0: pl.walk(1950 + 13 - PLAYER_W / 2 + 4, { noJump: true, tol: 2 }) }, () => w.switches.has('pl1'), 900);
-  regroup(pl, 'passer le rideau', 2500, {}, 1200);
+  regroup(pl, 'passer le rideau', 2420, {}, 1200);
+  // porte verrouillée : le dernier passe par le conduit et l'ouvre au levier de l'autre côté
+  const scout = pl.ids[pl.ids.length - 1]!;
+  goAndPress(pl, scout, 2470, B.interact, { noJump: true });
+  pl.until('sortie du conduit', {}, () => !pl.p(scout).busy && cx(pl.p(scout)) > 2650, 600);
+  goAndPress(pl, scout, 2800, B.interact, { noJump: true });
+  expect(w.switches.has('lvb')).toBe(true);
+  pl.until('porte ouverte', {}, () => w.gates.gb >= 100, 200);
+  expect(w.activeCheckpoint).toBe('cp1');
+  regroup(pl, 'checkpoint 2', 2900, { noJump: true }, 900);
+  expect(w.activeCheckpoint).toBe('cp2');
   // drone : cachés derrière le bureau, on le laisse passer
   regroup(pl, 'cachette 1', 3030 + 15 * (pl.ids.length - 1), { noJump: true, gap: -30 });
-  waitFor(pl, 'le drone passe', () => enemy(w, 'dr1').dir < 0 && ecx(w, 'dr1') < 2990, pl.ids, 1800);
-  regroup(pl, 'au pied du mur', 3780, { noJump: true }, 900);
+  waitFor(pl, 'le drone passe', () => enemy(w, 'dr1').dir < 0 && ecx(w, 'dr1') < 3010, pl.ids, 1800);
+  regroup(pl, 'cachette 2', 3430 + 15 * (pl.ids.length - 1), { noJump: true, gap: -30 });
+  waitFor(pl, 'le drone repart', () => enemy(w, 'dr1').dir < 0 && ecx(w, 'dr1') < 3300, pl.ids, 1800);
+  passClock(pl, 'gc', 3430 + 15 * (pl.ids.length - 1), 3780);
   expect(w.activeCheckpoint).toBe('cp3');
   if (pl.ids.length === 1) {
     // solo : l'échelle est déjà là
@@ -288,7 +313,17 @@ function vault(pl: Pilot) {
   const ctrls = Object.fromEntries(ids.map((id, i) => [id, pl.walk(4440 + i * 40, { tol: 10 })]));
   pl.until('au monte-charge', ctrls, () => w.switches.has('lift'), 3600);
   pl.wait(60);
-  finishZone(pl, 4950);
+  // le fragment de télécommande : la sortie s'ouvre, l'alarme sonne (sans retour au checkpoint)
+  expect(w.gates.gf ?? 0).toBe(0);
+  regroup(pl, 'devant le fragment', 4860, { noJump: true }, 1800);
+  const wipes = w.stats.wipes;
+  press(pl, 'p0');
+  expect(w.switches.has('frag')).toBe(true);
+  expect(alertOf(w).alarm).toBe(true);
+  pl.wait(40);
+  expect(w.stats.wipes).toBe(wipes);
+  expect(w.phase).toBe('playing');
+  finishZone(pl, 5040);
 }
 
 function tunnel(pl: Pilot) {

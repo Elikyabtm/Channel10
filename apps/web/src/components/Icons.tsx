@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 
 export {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronLeft, ChevronRight, Coins, Crown, EyeOff, Gem, Info, Lock, Menu,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronLeft, ChevronRight, Coins, Crown, EyeOff, Gem, HelpCircle, Info, Lock, Menu,
   Play, Siren, Snowflake, Star, Users, X,
 } from 'lucide-react';
 

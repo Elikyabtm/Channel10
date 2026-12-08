@@ -30,6 +30,16 @@ export class ZoneBuilder {
     this.z.platforms.push({ x, y, w, h: 22, skin });
     return this;
   }
+  /** Tapis roulant traversable par le bas (passerelle animée) : `speed` px/s, + = vers la droite. */
+  belt(x: number, y: number, w: number, speed: number) {
+    this.z.platforms.push({ x, y, w, h: 22, skin: 'catwalk', belt: speed });
+    return this;
+  }
+  /** Tapis roulant au sol, posé sur le sol plein existant (il le recouvre sur sa largeur). */
+  floorBelt(x: number, w: number, speed: number, y = FLOOR) {
+    this.z.solids.push({ x, y, w, h: 22, skin: 'metal', belt: speed });
+    return this;
+  }
   /** Fosse mortelle (eau glacée / vide). */
   pit(x: number, w: number, y = FLOOR + 90) {
     this.z.killZones.push({ x, y, w, h: this.z.height - y + 200 });

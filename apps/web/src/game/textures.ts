@@ -92,7 +92,7 @@ export function createAnimations(scene: Phaser.Scene, m: Manifest) {
   for (const [c, e] of Object.entries(m.enemies)) {
     const a = e.anims;
     mk(`${c}-idle`, c, a.idle, 6);
-    mk(`${c}-walk`, c, a.walk, c === 'ice-wolf' ? 12 : 9);
+    mk(`${c}-walk`, c, a.walk, c === 'ice-wolf' ? 12 : c === 'guard' ? 4 : c === 'dog' ? 8 : 9);
     mk(`${c}-attack`, c, a.attack, 12);
     mk(`${c}-die`, c, a.die, 10, 0);
   }

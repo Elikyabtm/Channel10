@@ -486,6 +486,81 @@ await test('épisode 2 (aperçu ?dev=1) : tenue Bella Ciao, cachette, piratage d
   } finally { await ctx.close(); }
 });
 
+await test('épisode 2 (aperçu ?dev=1) : garde, caisse en main, terminal de mémoire, tapis roulant, terminal miroir, fragment', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  const rs = () => page.evaluate(() => { const r = window.__c10.ctrl.lastRenderState; return { sw: [...r.switches], runs: r.sys?.hacking?.runs ?? [], me: r.players[0] }; });
+  const place = (x, y = 800) => page.evaluate(([x, y]) => { const pl = window.__c10.ctrl.world.players.get('me'); pl.x = x - 17; pl.y = y - 80; pl.vx = 0; pl.vy = 0; }, [x, y]);
+  const open = async (zone) => {
+    await page.goto(`${BASE}/?dev=1&ep=2&zone=${zone}`);
+    await nav(page, 'Entraînement').click({ timeout: 15000 });
+    await page.getByRole('menuitem', { name: /Commencer/ }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, `zone ${zone + 1} chargée`);
+    // ennemis neutralisés : on regarde les mécaniques, pas la détection
+    await page.evaluate(() => { const w = window.__c10.ctrl.world; for (const e of w.enemies) if (e.type !== 'guard') e.alive = false; });
+  };
+  try {
+    // zone 1 : le garde, à la même échelle que les héros
+    await open(0);
+    await page.evaluate(() => { const w = window.__c10.ctrl.world; const g = w.enemies.find((e) => e.type === 'guard'); const pl = w.players.get('me'); g.x = pl.x + 260; });
+    await sleep(500);
+    const sizes = await page.evaluate(() => { const w = window.__c10.ctrl.world; const g = w.enemies.find((e) => e.type === 'guard'); return { g: g.h, p: 80 }; });
+    assert(Math.abs(sizes.g - sizes.p) <= 4, `garde ${sizes.g} px, héros ${sizes.p} px`);
+    await page.screenshot({ path: `${SHOTS}/ep02-guard-scale.png` });
+    // zone 3 : la caisse dans les mains, puis le terminal de mémoire
+    await open(2);
+    await page.evaluate(() => { for (const e of window.__c10.ctrl.world.enemies) e.alive = false; });
+    await place(1740); await sleep(300);
+    await page.keyboard.press('KeyE');
+    await until(async () => ((await rs()).me.carrying ?? '').startsWith('crate'), 3000, 'caisse portée');
+    await sleep(300);
+    await page.screenshot({ path: `${SHOTS}/ep02-crate-in-hands.png` });
+    await page.keyboard.press('KeyE'); await sleep(300);
+    await place(520); await sleep(400);
+    await page.getByText(/de mémoire/).waitFor({ timeout: 3000 });
+    await page.keyboard.press('KeyE');
+    await page.locator('.hack').waitFor({ timeout: 3000 });
+    const mem = (await rs()).runs[0];
+    assert(mem[5] === 'memory' && mem[6] > 0, 'mode mémoire, séquence visible');
+    await page.screenshot({ path: `${SHOTS}/ep02-hack-memory-shown.png` });
+    await until(async () => (await rs()).runs[0]?.[6] === 0, 6000, 'séquence cachée');
+    await page.locator('.hack-title', { hasText: 'De mémoire' }).waitFor({ timeout: 2000 });
+    await page.screenshot({ path: `${SHOTS}/ep02-hack-memory-hidden.png` });
+    for (const k of mem[2]) { await hold(page, ARROWS[k], 60); await sleep(60); }
+    await until(async () => (await rs()).sw.includes('tl'), 3000, 'lasers coupés par le terminal');
+    // zone 4 : le tapis roulant entraîne le joueur immobile
+    await open(3);
+    await place(400); await sleep(300);
+    const x0 = (await rs()).me.x;
+    await sleep(1000);
+    const x1 = (await rs()).me.x;
+    assert(x1 - x0 > 50, `entraîné par le tapis (${Math.round(x1 - x0)} px en 1 s)`);
+    await page.screenshot({ path: `${SHOTS}/ep02-belt.png` });
+    // zone 5 : terminal miroir puis fragment de télécommande
+    await open(4);
+    await page.evaluate(() => { for (const e of window.__c10.ctrl.world.enemies) e.alive = false; });
+    await place(2700, 750); await sleep(400);
+    await page.keyboard.press('KeyE');
+    await page.locator('.hack-seq.mirror').waitFor({ timeout: 3000 });
+    await page.screenshot({ path: `${SHOTS}/ep02-hack-mirror.png` });
+    const mir = (await rs()).runs[0];
+    const FLIP = { U: 'D', D: 'U', L: 'R', R: 'L' };
+    for (const k of mir[2]) { await hold(page, ARROWS[FLIP[k]], 60); await sleep(60); }
+    await until(async () => (await rs()).sw.includes('t2'), 3000, 'terminal miroir piraté');
+    await place(4860); await sleep(400);
+    await page.getByText(/fragment de télécommande/).first().waitFor({ timeout: 3000 });
+    await page.screenshot({ path: `${SHOTS}/ep02-relic.png` });
+    await page.keyboard.press('KeyE');
+    await until(async () => (await rs()).sw.includes('frag'), 3000, 'fragment pris');
+    await sleep(400);
+    await page.screenshot({ path: `${SHOTS}/ep02-relic-alarm.png` });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
 await test('épisode 2 en solo en ligne : choix de l\'épisode, tenues, HUD d\'alerte', async () => {
   const health = await (await fetch(new URL('/health', SERVER))).json();
   if (!health.unlockAll) { console.log('   (serveur sans UNLOCK_ALL_EPISODES=1 : l\'épisode 2 exige d\'avoir fini le 1)'); return SKIP; }

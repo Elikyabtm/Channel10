@@ -176,6 +176,11 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
   }
   // posé en haut d'une échelle : rester au sommet
   if (s.climbing && ladder && Math.abs(s.y + h - ladder.y) < 1) { s.onGround = true; }
+  // tapis roulant : entraîne ce qui est posé dessus (sans traverser les murs)
+  if (s.onGround && !s.climbing && res.groundRef?.startsWith('belt:')) {
+    const v = Number(res.groundRef.slice(5)) * DT;
+    s.x += sweepX({ x: s.x, y: s.y, w, h }, v, col.solids);
+  }
 
   if (s.onGround) s.coyote = PHYS.coyoteTicks;
   else if (s.coyote > 0) s.coyote--;

@@ -25,8 +25,9 @@ export type TerrainSkin =
   // épisode 2 (Bella Ciao)
   | 'concrete' | 'marble' | 'metal' | 'catwalk' | 'desk' | 'pallet' | 'goldpile' | 'dirt';
 
-export interface SolidDef extends Rect { skin: TerrainSkin }
-export interface PlatformDef extends Rect { skin: TerrainSkin } // traversable par le bas
+/** `belt` : tapis roulant, vitesse (px/s, + = vers la droite) donnée à ce qui est posé dessus. */
+export interface SolidDef extends Rect { skin: TerrainSkin; belt?: number }
+export interface PlatformDef extends Rect { skin: TerrainSkin; belt?: number } // traversable par le bas
 
 /** Condition logique sur l'état des interrupteurs (plaques, leviers, braseros…). */
 export type Condition =
@@ -41,7 +42,10 @@ export interface DecorDef { key: string; x: number; y: number; w?: number; flip?
 export type EntityDef =
   | { kind: 'crate'; id: string; x: number; y: number }
   | { kind: 'plate'; id: string; x: number; y: number; w?: number }
-  | { kind: 'lever'; id: string; x: number; y: number }
+  /** Levier. `hold` : retombe tout seul après N ticks (obstacle temporisé), sinon reste activé. */
+  | { kind: 'lever'; id: string; x: number; y: number; hold?: number }
+  /** Horloge : interrupteur actif `activeTicks` ticks sur `period` (grilles et portes qui s'ouvrent et se ferment en cycle). */
+  | { kind: 'clock'; id: string; period: number; activeTicks: number; offset?: number }
   | { kind: 'gate'; id: string; x: number; y: number; w: number; h: number; open: Condition; skin?: 'portcullis' | 'door' }
   | { kind: 'drawbridge'; id: string; x: number; y: number; w: number; open: Condition }
   | { kind: 'ladder'; id: string; x: number; y: number; h: number; active?: Condition; skin?: 'wood' | 'rope' }
@@ -58,7 +62,8 @@ export type EntityDef =
   /** Rayon laser (rectangle). Actif si `on` est vrai (par défaut toujours) et pas `off` ; `period` : clignote. */
   | { kind: 'laser'; id: string; x: number; y: number; w: number; h: number; on?: Condition; off?: Condition; period?: number; activeTicks?: number; offset?: number }
   /** Terminal à pirater : séquence de `length` flèches. `hold` : reste ouvert N ticks puis se referme (0 = définitif). */
-  | { kind: 'terminal'; id: string; x: number; y: number; length: number; hold?: number }
+  /** `mode` : 'arrows' (flèches affichées), 'memory' (affichées 2 s puis masquées), 'mirror' (taper la direction opposée). */
+  | { kind: 'terminal'; id: string; x: number; y: number; length: number; hold?: number; mode?: HackMode }
   /** Panneau de sécurité : tous les panneaux d'un même `group` doivent être actifs en même temps. */
   | { kind: 'panel'; id: string; x: number; y: number; group: string; /** durée d'activation (ticks) */ window: number; /** ignoré s'il y a moins de joueurs */ minPlayers?: number }
   /** Butin à transporter jusqu'à un dépôt. */
@@ -68,9 +73,12 @@ export type EntityDef =
   /** Conduit d'aération relié au conduit `to`. */
   | { kind: 'vent'; id: string; x: number; y: number; to: string }
   /** Cachette (derrière un bureau, une palette) : accroupi immobile = invisible. */
-  | { kind: 'hide'; id: string; x: number; y: number; w: number };
+  | { kind: 'hide'; id: string; x: number; y: number; w: number }
+  /** Objet de l'intrigue sur son socle (fragment de télécommande) : E le prend et déclenche l'alarme. */
+  | { kind: 'relic'; id: string; x: number; y: number };
 
 export type LootType = 'bag' | 'gold' | 'cash';
+export type HackMode = 'arrows' | 'memory' | 'mirror';
 
 export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king' | 'guard' | 'dog' | 'drone' | 'police';
 
@@ -110,7 +118,7 @@ export interface ZoneDef {
 }
 
 /** Identifiants des systèmes de jeu propres à un épisode (voir systems/registry.ts). */
-export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents';
+export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents' | 'relic';
 
 export interface EpisodeDef {
   number: number;
@@ -184,7 +192,7 @@ export interface GameEvent {
   t: 'jump' | 'land' | 'hurt' | 'down' | 'dead' | 'revive' | 'respawn' | 'lever' | 'plate' | 'gate' | 'checkpoint'
     | 'stomp' | 'crack' | 'break' | 'pickup' | 'drop' | 'lit' | 'boost' | 'zone' | 'wipe' | 'victory' | 'chase' | 'freeze'
     // épisode 2
-    | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark';
+    | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark' | 'relic';
   p?: string; // joueur
   e?: string; // entité
   x?: number; y?: number;
@@ -220,6 +228,8 @@ export interface Snapshot {
   stats?: { ticks: number; deaths: number; wipes: number; stars: number };
   /** État des systèmes propres à l'épisode (clé = SystemId). */
   sys?: Record<string, unknown>;
+  /** Leviers temporisés : [id, ticks restants, durée totale]. */
+  tm?: [string, number, number][];
 }
 
 export type GamePhase = 'playing' | 'transition' | 'wipe' | 'victory';

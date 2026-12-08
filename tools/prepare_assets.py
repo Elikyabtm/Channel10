@@ -193,12 +193,13 @@ def save_static(src, dst, key, manifest, report):
 # Ennemis à poses fixes : (fichier source, animation moteur). Une seule pose par animation :
 # la marche est animée par le moteur (balancement), pas par des cadres.
 POSES = {
-    'guard': [('guard-idle', 'idle'), ('guard-walk', 'walk'), ('guard-attack', 'attack'), ('guard-hit', 'hit'), ('guard-knocked-out', 'die')],
-    'dog':   [('dog-idle', 'idle'), ('dog-run', 'walk'), ('dog-bark', 'attack'), ('dog-knocked-out', 'die')],
+    # marche du garde et course du chien : deux poses alternées (pas en avant / appui), sans balancement
+    'guard': [('guard-idle', 'idle'), ('guard-walk', 'walk'), ('guard-idle', 'walk'), ('guard-attack', 'attack'), ('guard-hit', 'hit'), ('guard-knocked-out', 'die')],
+    'dog':   [('dog-idle', 'idle'), ('dog-run', 'walk'), ('dog-idle', 'walk'), ('dog-bark', 'attack'), ('dog-knocked-out', 'die')],
     'drone': [('drone-idle', 'idle'), ('drone-idle', 'walk'), ('drone-alert', 'attack'), ('drone-alert', 'die')],
 }
-# hauteur à l'écran (px) de la pose de repos : cohérente avec les héros (~85 px)
-POSE_HEIGHT = {'guard': 96, 'dog': 62, 'drone': 46}
+# hauteur à l'écran (px) de la pose de repos : le garde a la taille d'un héros (86 px, même dessin 160 px × 0,54)
+POSE_HEIGHT = {'guard': 86, 'dog': 54, 'drone': 46}
 
 def prepare_pose_enemy(name, level_dir, manifest, report, contact):
     src = f'{SRC}/levels/{level_dir}/enemies'
@@ -211,7 +212,8 @@ def prepare_pose_enemy(name, level_dir, manifest, report, contact):
     entry = {'frameWidth': cw, 'frameHeight': ch, 'footY': ch - FOOT_PAD, 'validated': True, 'detected': len(scaled), 'expected': len(scaled), 'anims': {}}
     norm = normalize([im for im, _ in scaled], cw, ch)
     for (im, anim), n in zip(scaled, norm):
-        fn = f'{anim}-00.png'; n.save(os.path.join(dest, fn)); entry['anims'][anim] = [fn]
+        files = entry['anims'].setdefault(anim, [])
+        fn = f'{anim}-{len(files):02d}.png'; n.save(os.path.join(dest, fn)); files.append(fn)
     manifest['enemies'][name] = entry
     contact.append((name, norm, [(a, 1) for _, a in scaled]))
 

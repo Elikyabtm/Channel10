@@ -11,7 +11,9 @@ import type { ZoneDef } from '../../types';
  *  - jauge d'alerte 0 → 100 : à 100, alarme, toute l'équipe revient au dernier drapeau (checkpoint) ;
  *  - cachettes (accroupi S/↓ immobile derrière un bureau ou une palette), conduits d'aération ;
  *  - lasers (clignotants, coupés par une dalle, un terminal ou des panneaux) ;
- *  - piratage (séquence de flèches), panneaux à activer en même temps, transport du butin (ralentit).
+ *  - piratage (séquence de flèches, de mémoire ou inversée), panneaux à activer en même temps, transport du butin (ralentit) ;
+ *  - obstacles temporisés (grilles à cycle, terminaux qui se referment), tapis roulants, chemins séparés (conduits) ;
+ *  - fragment de télécommande (zone 5) : le prendre déclenche l'alarme, prélude à la fuite.
  *
  * Effectif : les panneaux `minPlayers` et les dépôts `need[n-1]` s'adaptent au nombre de joueurs ;
  * en solo la fenêtre des panneaux est triplée. Chaque zone reste terminable seul.
@@ -75,6 +77,8 @@ function hall(): ZoneDef {
       { kind: 'ladder', id: 'ld1', x: 1250, y: 560, h: 320 },
       { kind: 'enemy', id: 'g1', type: 'guard', x: 2300, y: FLOOR, minX: 1450, maxX: 2600 },
       { kind: 'enemy', id: 'dg1', type: 'dog', x: 2100, y: FLOOR, minX: 1750, maxX: 2500 },
+      // drone sous le balcon : il éclaire le sol du hall, pas le balcon au-dessus de lui
+      { kind: 'enemy', id: 'dr1', type: 'drone', x: 2000, y: 640, minX: 1500, maxX: 2750 },
       { kind: 'hide', id: 'hd1', x: 2380, y: 560, w: 140 },
       { kind: 'checkpoint', id: 'cp2', x: 3250, y: FLOOR },
       // panneaux de la grille : 2 en duo/solo, un 3e et un 4e s'ajoutent avec l'effectif
@@ -88,7 +92,7 @@ function hall(): ZoneDef {
       { kind: 'plate', id: 'pl1', x: 4400, y: FLOOR, w: 90 },
       { kind: 'gate', id: 'g2d', x: 4650, y: 680, w: 100, h: 200, open: { on: 'pl1' }, skin: 'door' },
     )
-    .hint('h1', 0, 900, 'Un garde et un chien patrouillent dans le hall. Le chien vous flaire même caché : passez par le balcon (échelle).')
+    .hint('h1', 0, 900, 'Garde, chien et drone surveillent le hall. Le drone éclaire le sol sous lui, pas le balcon : passez par l\'échelle.')
     .hint('h2', 2700, 500, 'Panneaux de sécurité : activez-les tous en même temps (E) pour lever la grille.', 0, 1080)
     .soloHint('h2', 'Panneaux de sécurité : E sur le premier, puis foncez au second avant qu\'il ne se rallume.')
     .hint('h3', 4050, 550, 'La porte s\'ouvre tant que la dalle est enfoncée : posez la caisse dessus (E).')
@@ -105,37 +109,51 @@ function lasers(): ZoneDef {
   const b = new ZoneBuilder({
     id: 'ep02-z3', episode: 2, index: 2, name: 'La salle des lasers', subtitle: 'Zone 3 · Rayons et drones',
     width: 5000, background: 'ep02:backgrounds:02-03-lasers', cold: false, dark: true, ambience: 'none',
-    objective: 'Franchissez les lasers, échappez au drone, puis grimpez au levier qui coupe la dernière grille.',
+    objective: 'Franchissez les lasers, ouvrez la porte par le conduit, échappez au drone, puis grimpez au levier qui coupe la dernière grille.',
   });
   b.spawnAt(140)
     .ground(0, 5000, FLOOR, 'metal')
     // salle des machines : mur de 300 px (courte échelle, comme dans l'épisode 1)
     .block(3900, 580, 320, 300, 'metal')
+    // cloisons au-dessus de la porte de la section B et de la grille cyclique
+    .block(2540, 0, 100, 680, 'metal')
+    .block(3580, 0, 100, 680, 'metal')
     .add(
-      // section A : lasers clignotants
-      { kind: 'laser', id: 'la1', x: 700, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 0 },
-      { kind: 'laser', id: 'la2', x: 1000, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 50 },
-      { kind: 'laser', id: 'la3', x: 1300, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 100 },
+      // section A : lasers clignotants… ou le terminal (mémoire) qui les coupe 12 s
+      { kind: 'terminal', id: 'tl', x: 520, y: FLOOR, length: 4, hold: 720, mode: 'memory' },
+      { kind: 'laser', id: 'la1', x: 700, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 0, off: { on: 'tl' } },
+      { kind: 'laser', id: 'la2', x: 1000, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 50, off: { on: 'tl' } },
+      { kind: 'laser', id: 'la3', x: 1300, y: 520, w: 14, h: 360, period: 150, activeTicks: 80, offset: 100, off: { on: 'tl' } },
       { kind: 'checkpoint', id: 'cp1', x: 1600, y: FLOOR },
       // section B : un rideau coupé tant qu'une dalle est enfoncée (caisse ou coéquipier)
       { kind: 'crate', id: 'cr1', x: 1760, y: FLOOR },
       { kind: 'plate', id: 'pl1', x: 1950, y: FLOOR, w: 90 },
       { kind: 'laser', id: 'lb', x: 2200, y: 240, w: 16, h: 640, off: { any: [{ on: 'pl1' }, { on: 'pl2' }] } },
       { kind: 'plate', id: 'pl2', x: 2400, y: FLOOR, w: 90 },
-      { kind: 'checkpoint', id: 'cp2', x: 2620, y: FLOOR },
+      // porte verrouillée de l'autre côté : un joueur passe par le conduit et l'ouvre au levier
+      { kind: 'vent', id: 'v1', x: 2470, y: FLOOR, to: 'v2' },
+      { kind: 'gate', id: 'gb', x: 2540, y: 680, w: 100, h: 200, open: { on: 'lvb' }, skin: 'door' },
+      { kind: 'vent', id: 'v2', x: 2720, y: FLOOR, to: 'v1' },
+      { kind: 'lever', id: 'lvb', x: 2800, y: FLOOR },
+      { kind: 'checkpoint', id: 'cp2', x: 2880, y: FLOOR },
       // section C : drone et cachettes
-      { kind: 'enemy', id: 'dr1', type: 'drone', x: 3400, y: 440, minX: 2850, maxX: 3550 },
+      { kind: 'enemy', id: 'dr1', type: 'drone', x: 3400, y: 440, minX: 2950, maxX: 3500 },
       { kind: 'hide', id: 'hd1', x: 2960, y: FLOOR, w: 140 },
       { kind: 'hide', id: 'hd2', x: 3360, y: FLOOR, w: 140 },
+      // grille cyclique : ouverte 3 s toutes les 5 s
+      { kind: 'clock', id: 'ck1', period: 300, activeTicks: 180 },
+      { kind: 'gate', id: 'gc', x: 3580, y: 680, w: 100, h: 200, open: { on: 'ck1' }, skin: 'portcullis' },
       // section D : le levier en haut du mur coupe la grille laser et déroule une échelle pour les autres
-      { kind: 'checkpoint', id: 'cp3', x: 3700, y: FLOOR },
+      { kind: 'checkpoint', id: 'cp3', x: 3760, y: FLOOR },
       { kind: 'lever', id: 'lv1', x: 4120, y: 580 },
       { kind: 'ladder', id: 'ld1', x: 3858, y: 580, h: 300, active: { any: [{ on: 'lv1' }, { on: SOLO_SWITCH }] } }, // solo : échelle déjà là
       { kind: 'laser', id: 'lz1', x: 4300, y: 120, w: 18, h: 760, off: { on: 'lv1' } },
       { kind: 'laser', id: 'lz2', x: 4350, y: 120, w: 18, h: 760, off: { on: 'lv1' } },
     )
-    .hint('h1', 0, 650, 'Les lasers brûlent et déclenchent l\'alerte. Attendez qu\'ils s\'éteignent pour passer.')
+    .hint('h1', 0, 650, 'Les lasers brûlent et déclenchent l\'alerte. Passez quand ils s\'éteignent… ou piratez le terminal (de mémoire !) pour les couper 12 s.')
     .hint('h2', 1650, 650, 'Ce rideau laser se coupe tant que la dalle est enfoncée : une caisse, ou un coéquipier qui attend.')
+    .hint('h2b', 2300, 400, 'Porte verrouillée de l\'autre côté : l\'un de vous passe par le conduit (E) et actionne le levier.')
+    .hint('h2c', 3450, 250, 'Cette grille s\'ouvre et se referme en boucle : guettez le bon moment.')
     .hint('h3', 2700, 1000, 'Le drone éclaire le sol sous lui : cachez-vous derrière un bureau (S / ↓) quand il passe.')
     .hint('h4', 3650, 550, "Mur trop haut ! L'un se place dessous, l'autre monte sur sa tête, puis F : courte échelle. Le levier en haut coupe la grille.")
     .soloHint('h4', "En solo, l'échelle est déjà là : grimpez (Z / W / ↑) et actionnez le levier (E) pour couper la grille.")
@@ -156,9 +174,11 @@ function printing(): ZoneDef {
   });
   b.spawnAt(140)
     .ground(0, 5600, FLOOR, 'concrete')
-    .plat(1300, 700, 300, 'catwalk')
+    // tapis roulants de l'imprimerie : celui de l'entrée pousse vers la droite, les passerelles dans les deux sens
+    .floorBelt(300, 500, 90)
+    .belt(1300, 700, 300, -110)
     .block(2500, 790, 260, 90, 'pallet')
-    .plat(3600, 690, 300, 'catwalk')
+    .belt(3600, 690, 300, 110)
     .block(5000, 0, 100, 680, 'metal')
     .add(
       { kind: 'loot', id: 'l1', x: 900, y: FLOOR, type: 'bag' },
@@ -179,7 +199,7 @@ function printing(): ZoneDef {
       { kind: 'deposit', id: 'dep1', x: 4650, y: FLOOR, w: 240, need: [2, 3, 4, 5] },
       { kind: 'gate', id: 'gx', x: 5000, y: 680, w: 100, h: 200, open: { on: 'dep1' }, skin: 'portcullis' },
     )
-    .hint('h1', 0, 800, 'E : ramasser le butin. Sac et lingot ralentissent et alourdissent les sauts.')
+    .hint('h1', 0, 800, 'E : ramasser le butin. Sac et lingot ralentissent et alourdissent les sauts. Les tapis roulants vous entraînent !')
     .hint('h2', 1550, 300, 'Impossible de se glisser dans un conduit chargé… mais sans butin, il contourne le garde.')
     .hint('h4', 3300, 600, 'Un sac sur l\'étagère : posez la caisse contre elle (E) pour vous en servir de marche.')
     .hint('h3', 4500, 450, 'Déposez le butin sur le chariot : la grille s\'ouvre quand le compte est bon.')
@@ -197,13 +217,14 @@ function vault(): ZoneDef {
     id: 'ep02-z5', episode: 2, index: 4, name: 'Le coffre', subtitle: 'Zone 5 · Le casse',
     width: 5200, background: 'ep02:backgrounds:02-05-coffre', cold: false, ambience: 'none',
     alertDecay: 0,
-    objective: "L'alerte ne redescend plus. Ouvrez le coffre (deux terminaux), bloquez la porte au levier, coupez les lasers et sortez l'or.",
+    objective: "L'alerte ne redescend plus. Ouvrez le coffre (deux terminaux), coupez les lasers, sortez l'or et prenez le fragment de télécommande.",
   });
   b.spawnAt(140)
     .ground(0, 5200, FLOOR, 'marble')
     .plat(2550, 750, 300, 'catwalk')
     .block(3000, 0, 120, 640, 'metal')
     .block(4700, 0, 100, 680, 'metal')
+    .block(4950, 0, 80, 680, 'metal')
     .add(
       { kind: 'checkpoint', id: 'cp1', x: 500, y: FLOOR },
       { kind: 'enemy', id: 'g1', type: 'guard', x: 1500, y: FLOOR, minX: 950, maxX: 1650 },
@@ -212,8 +233,8 @@ function vault(): ZoneDef {
       // (hors de portée de la lampe du garde)
       { kind: 'checkpoint', id: 'cp1b', x: 1940, y: FLOOR },
       // la porte du coffre ne s'ouvre que si les deux terminaux sont ouverts en même temps (15 s chacun)
-      { kind: 'terminal', id: 't1', x: 2150, y: FLOOR, length: 5, hold: 900 },
-      { kind: 'terminal', id: 't2', x: 2700, y: 750, length: 5, hold: 900 },
+      { kind: 'terminal', id: 't1', x: 2150, y: FLOOR, length: 5, hold: 900, mode: 'memory' },
+      { kind: 'terminal', id: 't2', x: 2700, y: 750, length: 5, hold: 900, mode: 'mirror' },
       { kind: 'gate', id: 'vd', x: 3000, y: 640, w: 120, h: 240, open: { all: [{ on: 't1' }, { on: 't2' }] }, skin: 'door' },
       // une fois ouverte, la porte reste ouverte (verrou mécanique)
       { kind: 'lever', id: 'lk', x: 3200, y: FLOOR },
@@ -233,6 +254,9 @@ function vault(): ZoneDef {
       { kind: 'deposit', id: 'lift', x: 4400, y: FLOOR, w: 220, need: [1, 2, 3, 4] },
       { kind: 'gate', id: 'gx', x: 4700, y: 680, w: 100, h: 200, open: { on: 'lift' }, skin: 'portcullis' },
       { kind: 'enemy', id: 'g2', type: 'guard', x: 4250, y: FLOOR, minX: 3750, maxX: 4380 },
+      // le fragment de télécommande : le retirer de son socle déclenche l'alarme et ouvre la sortie
+      { kind: 'relic', id: 'frag', x: 4860, y: FLOOR },
+      { kind: 'gate', id: 'gf', x: 4950, y: 680, w: 80, h: 200, open: { on: 'frag' }, skin: 'door' },
     )
     .hint('h1', 0, 800, "Ici l'alerte ne redescend jamais : chaque erreur compte.")
     .soloHint('h1', "Ici l'alerte redescend très lentement : évitez la lampe du garde.")
@@ -241,12 +265,13 @@ function vault(): ZoneDef {
     .hint('h3', 3150, 400, 'Verrou : E pour bloquer la porte ouverte. Puis tous les panneaux en même temps pour couper les lasers.')
     .soloHint('h3', 'Levier (E) : la porte reste ouverte même quand les terminaux se referment. Puis activez le panneau dehors et celui d\'ici.')
     .hint('h4', 3700, 700, "Lingots très lourds ! Un par joueur jusqu'au monte-charge. Le garde ne vous laissera pas faire…")
+    .hint('h5', 4800, 400, 'Le deuxième fragment de télécommande ! Le prendre (E) déclenchera l\'alarme : préparez-vous à fuir.')
     .decor(
       { key: 'ep02:terrain:desk', x: 1075, y: FLOOR, w: 180 },
       { key: 'ep02:terrain:gold-pile', x: 4000, y: FLOOR, w: 260, depth: 'back', alpha: 0.6 },
       { key: 'ep02:terrain:gold-pile', x: 3820, y: FLOOR, w: 160, alpha: 0.9 },
     )
-    .exit(4950, FLOOR);
+    .exit(5040, FLOOR, 'door', 150);
   const z = b.build();
   // la porte du coffre reste ouverte une fois le verrou mis
   const door = z.entities.find((e) => e.id === 'vd');
@@ -272,18 +297,26 @@ function tunnel(): ZoneDef {
     .block(2450, 760, 160, 120, 'pallet')
     .ground(3100, 3300, FLOOR, 'dirt')
     .block(4300, 0, 100, 680, 'metal')
+    .block(5650, 0, 100, 680, 'metal')
     .plat(3950, 750, 150, 'catwalk')
     .add(
       { kind: 'enemy', id: 'pol', type: 'police', x: 0, y: FLOOR, minX: 0, maxX: 0 },
       { kind: 'enemy', id: 'dg1', type: 'dog', x: 2100, y: FLOOR, minX: 1900, maxX: 2400 },
       { kind: 'laser', id: 'la1', x: 3300, y: 560, w: 14, h: 320, period: 140, activeTicks: 60 },
       { kind: 'laser', id: 'la2', x: 3500, y: 560, w: 14, h: 320, period: 140, activeTicks: 60, offset: 70 },
-      { kind: 'lever', id: 'lv1', x: 4150, y: FLOOR },
+      { kind: 'lever', id: 'lv1', x: 4150, y: FLOOR, hold: 300 }, // la grille retombe après 5 s (10 s en solo)
       { kind: 'gate', id: 'gt', x: 4300, y: 680, w: 100, h: 200, open: { on: 'lv1' }, skin: 'portcullis' },
       { kind: 'enemy', id: 'dg2', type: 'dog', x: 5200, y: FLOOR, minX: 4900, maxX: 5500 },
+      // drones : ils guident la police (elle accélère tant qu'ils éclairent quelqu'un)
+      { kind: 'enemy', id: 'dr1', type: 'drone', x: 2600, y: 560, minX: 1800, maxX: 3000 },
+      { kind: 'enemy', id: 'dr2', type: 'drone', x: 4800, y: 580, minX: 4500, maxX: 5500 },
+      // dernière grille : elle se referme en boucle (ouverte 2,5 s toutes les 4 s)
+      { kind: 'clock', id: 'ck1', period: 240, activeTicks: 150 },
+      { kind: 'gate', id: 'gc', x: 5650, y: 680, w: 100, h: 200, open: { on: 'ck1' }, skin: 'portcullis' },
     )
-    .hint('h1', 0, 1500, 'ALARME ! La police arrive : courez ! Sautez par-dessus les chiens.')
-    .hint('h2', 3700, 600, 'Le levier (E) lève la grille : vite !', 0, 1080)
+    .hint('h1', 0, 1500, 'ALARME ! La police arrive : courez ! Sautez par-dessus les chiens, évitez la lumière des drones.')
+    .hint('h2', 3700, 600, 'Le levier (E) lève la grille… qui retombe vite : foncez !', 0, 1080)
+    .hint('h3', 5300, 400, 'La dernière grille se referme toute seule : passez quand elle est ouverte !')
     .decor(
       { key: 'ep02:props:crate', x: 900, y: FLOOR, w: 110 },
       { key: 'ep02:terrain:cash-pallet', x: 2800, y: FLOOR, w: 150 },

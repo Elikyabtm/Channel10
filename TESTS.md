@@ -8,9 +8,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **79 / 79** (dont parcours complets de l'épisode 2 remanié, solo à 4 joueurs, et présence d'une énigme classique dans chaque zone) |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **87 / 87** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **15 / 15**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
 | Navigateurs réels, avec le faux Supabase (nouvelle interface, avant le test des carrousels) | `npm run test:e2e` | **11 / 11** |
@@ -147,12 +148,42 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
 - coffre en solo (après retour de test « trop dur ») : 4 flèches au lieu de 5, terminaux ouverts 30 s, alerte qui redescend à mi-vitesse ; à plusieurs, rien ne change ; le nouveau poste radio avant les terminaux est hors de vue du garde et de la caméra ;
 - panneaux synchronisés adaptés à l'effectif, fenêtre triplée en solo ; butin (ralentissement, dépôt adapté à l'effectif, pas de conduit chargé) ; conduits ; poursuite policière.
 
-**Parcours complets (`packages/shared/test/heist-playthrough.test.ts`)** : les six zones jouées avec de vraies entrées clavier, **en solo et à 2, 3 et 4 joueurs**, de l'arrivée au portail du tunnel, **sans aucune alarme**. Le pilote attend les caméras, contourne ou assomme les gardes, pirate les terminaux, synchronise les panneaux, porte le butin et passe les lasers clignotants.
+**Nouvelles mécaniques (`packages/shared/test/heist-mechanics.test.ts`, 8 tests, dans les vraies zones)** :
+- terminal de mémoire : séquence montrée puis masquée, tapée de tête, elle coupe les lasers ;
+- terminal miroir : la flèche affichée est une erreur (alerte), l'inverse réussit ;
+- grille cyclique : ouverte exactement `activeTicks` par période, fermée sinon, et jamais refermée sur un joueur ;
+- levier temporisé : la grille retombe après le délai, doublé en solo ; le délai part au client dans l'instantané ;
+- tapis roulant : entraîne le joueur immobile (≈ 90 px/s), franchissable à contre-sens ;
+- fragment de télécommande : alarme sans retour au checkpoint, sortie ouverte, ne se reprend pas ;
+- drone de la fuite : quand il éclaire un joueur, la police accélère ; le bonus retombe hors de vue.
+
+Défaut trouvé par ces tests et corrigé : un tapis posé sur le sol plein n'entraînait personne, car le sol était résolu avant lui. Les tapis passent désormais en premier dans les collisions.
+
+**Parcours complets (`packages/shared/test/heist-playthrough.test.ts`)** : les six zones jouées avec de vraies entrées clavier, **en solo et à 2, 3 et 4 joueurs**, de l'arrivée au portail du tunnel, **sans aucune alarme involontaire**. Le pilote :
+- attend les caméras, contourne ou assomme les gardes ;
+- pirate les terminaux, y compris le terminal miroir du coffre ;
+- synchronise les panneaux et porte le butin ;
+- passe les lasers clignotants.
+
+Ajouts depuis le plan Bella Ciao :
+- le dernier joueur passe par le conduit et ouvre au levier la porte verrouillée de l'autre côté ;
+- le pilote vérifie les checkpoints `cp1` puis `cp2` ;
+- l'équipe attend accroupie que la grille cyclique s'ouvre ;
+- dans l'imprimerie, l'équipe traverse les tapis roulants ;
+- au coffre, l'équipe prend le fragment : l'alarme sonne sans retour au checkpoint ;
+- dans la fuite, l'équipe passe sous les drones, le levier temporisé et la grille cyclique.
 
 **Serveur** : un profil neuf ne peut pas choisir l'épisode 2 (message « Terminez d'abord l'épisode 1… ») ; après une victoire à l'épisode 1, il le lance, la simulation charge les systèmes et la victoire rapporte le fragment 2.
 
 **Navigateur** (`tests/e2e/run.mjs`) :
 - aperçu `?dev=1&ep=2` : tenue Bella Ciao affichée, jauge d'alerte, cachette (accroupi = caché), piratage d'un terminal en tapant les flèches dans la fenêtre de piratage ;
+- aperçu `?dev=1&ep=2`, nouvelles mécaniques (captures `ep02-*.png`) :
+  - garde à la hauteur du héros (82 px contre 80) ;
+  - caisse dessinée dans les mains ;
+  - terminal de mémoire : code affiché puis masqué par des points d'interrogation, tapé au clavier, lasers coupés ;
+  - tapis roulant qui entraîne le héros immobile ;
+  - terminal miroir piraté au clavier en tapant l'inverse ;
+  - fragment pris : alarme, écran rouge, porte de sortie ouverte ;
 - solo en ligne : choix de l'épisode dans « Qui joue ? », portraits en tenue, Léa en tenue dans le jeu, déplacement validé par le serveur ;
 - 2 clients : l'hôte choisit Bella Ciao dans le salon, les deux joueurs le voient, tenues et jauge des deux côtés, déplacement synchronisé ;
 - accueil : l'épisode 2 est marqué verrouillé tant que l'épisode 1 n'est pas terminé, et jouable si le serveur ouvre tout.
@@ -177,8 +208,9 @@ Contrôle visuel manuel : captures des 6 zones via `?dev=1&zone=N`, pour vérifi
   - La herse, le pont-levis, le mur de glace de la poursuite et les particules sont dessinés en code faute d'asset dédié.
   - Les sons sont synthétisés (WebAudio), sans fichiers audio.
 - **Épisode 2.**
-  - Parcours complet prouvé dans la simulation seulement ; dans le navigateur, seuls le début de partie, la cachette et le piratage sont testés. Pas encore joué de bout en bout par des humains : la difficulté (fenêtres des caméras, durée des piratages) reste à régler.
-  - Les ennemis n'ont qu'une pose par état et les héros n'ont pas de poses dédiées pour le portage, l'échelle, le piratage ou l'accroupi : poses reprises et animées en code.
+  - Parcours complet prouvé dans la simulation seulement. Dans le navigateur, seuls sont testés : le début de partie, la cachette, les trois modes de piratage, le tapis roulant, la caisse portée et le fragment. Pas encore joué de bout en bout par des humains : la difficulté (fenêtres des caméras et des grilles cycliques, durée des piratages, vitesse des tapis) reste à régler.
+  - Pas de plateformes mobiles ni d'allié au talkie-walkie (voir `documentation/GAME_DESIGN.md`).
+  - Le garde et le chien marchent sur deux poses (marche et repos alternées) ; la caisse portée est dessinée par le jeu devant le héros, faute de pose dédiée « porter ».
   - Pas d'image fournie pour le terminal, le dépôt, les sols ni la police : remplacements décrits dans `documentation/ASSETS_EP02.md`.
   - Les nouveautés (épisode 2, choix d'épisode, `/health` avec `"episodes"`) ne sont pas encore déployées : il faut redéployer Railway puis Vercel.
 - **Bureau uniquement.** Le jeu se joue au clavier, sur ordinateur ; le mobile n'est pas pris en charge.

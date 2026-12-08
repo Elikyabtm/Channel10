@@ -38,3 +38,14 @@ Le plancher des passerelles a été remesuré (`CATWALK_DECK` : 61, 61, 64).
 **Restent inchangés** : la caisse (70 px, comme dans l'épisode 1) et les portes et grilles, étirées au rectangle de jeu (environ 115 × 200).
 
 Les anciens fichiers radio-* et *-source.png restent dans les sources, mais le jeu ne les utilise plus.
+
+**Ennemis et éléments dessinés en code (plan Bella Ciao)** :
+- **Garde** : sa pose fait maintenant 86 px de haut (92 px d'image) et sa boîte de jeu 40 × 82 px, à la taille du héros (34 × 80). Il marche sur deux poses (marche et repos alternées, 4 images/s) au lieu de glisser sur une pose fixe. Le chien fait de même, à 8 images/s.
+- **Caisse portée** : dans l'épisode 2, elle est dessinée à 52 px devant le héros, au niveau des mains, et retournée selon sa direction. Dans l'épisode 1, elle reste comme avant.
+- **Tapis roulants** : bande sombre à chevrons jaunes qui défilent dans le sens du tapis (texture générée `belt-r` / `belt-l`).
+- **Fragment de télécommande** : socle et télécommande flottante dessinés en code, cachés une fois le fragment pris.
+- **Levier temporisé** : barre de temps au-dessus du levier.
+- **Terminal de mémoire** : points d'interrogation à la place des flèches.
+- **Terminal miroir** : flèches sur fond violet et titre « Code inversé ».
+
+Aucune image n'a encore été fournie pour ces éléments ; ils peuvent être remplacés par des dessins plus tard.

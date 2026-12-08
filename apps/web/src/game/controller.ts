@@ -29,6 +29,8 @@ export interface RState {
   stats?: Snapshot['stats'];
   /** État des systèmes propres à l'épisode (alerte, détection, piratage…), voir packages/shared/src/systems. */
   sys: Record<string, unknown>;
+  /** Leviers temporisés : [id, ticks restants, durée totale]. */
+  timers: [string, number, number][];
 }
 export interface Roster { [id: string]: { avatar: AvatarId; name: string; slot: number } }
 
@@ -224,7 +226,7 @@ export class GameController {
       ice: Object.fromEntries(s.ic.map(([id, st, b]) => [id, { stress: st, broken: !!b }])),
       torches: s.to.map(([id, x, y, h]) => ({ id, x, y, holder: h })),
       switches: new Set(s.sw), gates: Object.fromEntries(s.gt), chase: s.chase, cp: s.cp, phase: s.phase, phaseTimer: s.phaseTimer, stats: s.stats,
-      sys: s.sys ?? {},
+      sys: s.sys ?? {}, timers: s.tm ?? [],
     };
   }
 

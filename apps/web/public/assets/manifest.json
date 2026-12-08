@@ -451,18 +451,19 @@
    }
   },
   "guard": {
-   "frameWidth": 135,
-   "frameHeight": 102,
-   "footY": 100,
+   "frameWidth": 121,
+   "frameHeight": 92,
+   "footY": 90,
    "validated": true,
-   "detected": 5,
-   "expected": 5,
+   "detected": 6,
+   "expected": 6,
    "anims": {
     "idle": [
      "idle-00.png"
     ],
     "walk": [
-     "walk-00.png"
+     "walk-00.png",
+     "walk-01.png"
     ],
     "attack": [
      "attack-00.png"
@@ -476,18 +477,19 @@
    }
   },
   "dog": {
-   "frameWidth": 97,
-   "frameHeight": 68,
-   "footY": 66,
+   "frameWidth": 86,
+   "frameHeight": 60,
+   "footY": 58,
    "validated": true,
-   "detected": 4,
-   "expected": 4,
+   "detected": 5,
+   "expected": 5,
    "anims": {
     "idle": [
      "idle-00.png"
     ],
     "walk": [
-     "walk-00.png"
+     "walk-00.png",
+     "walk-01.png"
     ],
     "attack": [
      "attack-00.png"

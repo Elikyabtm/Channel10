@@ -7,7 +7,7 @@ import {
   PLAYER_MAX_HP,
 } from '@channel10/shared';
 import { sfx } from '@/lib/audio';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, Menu, Siren, Snowflake, Star, Users, ico } from './Icons';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, HelpCircle, Menu, Siren, Snowflake, Star, Users, ico } from './Icons';
 import { GameController, type RPlayer, type RState } from '@/game/controller';
 import type { Manifest } from '@/game/textures';
 import type { NetSession } from '@/lib/net';
@@ -315,14 +315,14 @@ const ARROW = { U: ArrowUp, D: ArrowDown, L: ArrowLeft, R: ArrowRight } as const
 
 /** Mini-jeu de piratage : séquence de flèches à taper (état lu dans la simulation, rafraîchi à 30 Hz). */
 function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
-  const [run, setRun] = useState<{ seq: string; progress: number; timer: number } | null>(null);
+  const [run, setRun] = useState<{ seq: string; progress: number; timer: number; mode: string; reveal: number; limit: number } | null>(null);
   const last = useRef<{ seq: string; progress: number } | null>(null);
   useEffect(() => {
     const t = setInterval(() => {
       const st = ctrl.lastRenderState;
-      const h = st?.sys.hacking as { runs: [string, string, string, number, number][] } | undefined;
+      const h = st?.sys.hacking as { runs: [string, string, string, number, number, string?, number?, number?][] } | undefined;
       const r = h?.runs.find((x) => x[0] === ctrl.myId);
-      const next = r ? { seq: r[2], progress: r[3], timer: r[4] } : null;
+      const next = r ? { seq: r[2], progress: r[3], timer: r[4], mode: r[5] ?? 'arrows', reveal: r[6] ?? 0, limit: r[7] ?? hackTimeLimit(r[2].length, solo) } : null;
       const prev = last.current;
       if (next && prev && next.seq === prev.seq && next.progress > prev.progress) sfx.key();
       last.current = next;
@@ -331,16 +331,25 @@ function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
     return () => clearInterval(t);
   }, [ctrl]);
   if (!run) return null;
-  const limit = hackTimeLimit(run.seq.length, solo);
-  const frac = Math.max(0, Math.min(1, run.timer / limit));
+  const frac = Math.max(0, Math.min(1, run.timer / run.limit));
+  // mémoire : les flèches restantes sont masquées dès la fin de l'observation
+  const hidden = run.mode === 'memory' && run.reveal === 0;
+  const title = run.mode === 'memory' ? (hidden ? 'De mémoire !' : 'Mémorisez le code…') : run.mode === 'mirror' ? 'Code inversé' : 'Piratage en cours…';
+  const help = run.mode === 'memory'
+    ? <>Retenez la séquence, puis tapez-la de tête · la première touche la masque</>
+    : run.mode === 'mirror' ? <>Tapez la direction <b>opposée</b> à chaque flèche (↑ → ↓, ← → →)</> : <>Tapez les flèches dans l&apos;ordre</>;
   return (
     <div className="hack" role="dialog" aria-label="Piratage du terminal">
-      <div className="hack-title">Piratage en cours…</div>
-      <div className="hack-seq">
-        {run.seq.split('').map((k, i) => { const A = ARROW[k as keyof typeof ARROW]; return <span key={i} className={i < run.progress ? 'done' : i === run.progress ? 'cur' : ''}><A {...ico({ strokeWidth: 3 })} /></span>; })}
+      <div className="hack-title">{title}</div>
+      <div className={`hack-seq${run.mode === 'mirror' ? ' mirror' : ''}`}>
+        {run.seq.split('').map((k, i) => {
+          const A = ARROW[k as keyof typeof ARROW];
+          const cls = i < run.progress ? 'done' : i === run.progress ? 'cur' : '';
+          return <span key={i} className={cls}>{hidden && i >= run.progress ? <HelpCircle {...ico({ strokeWidth: 3 })} /> : <A {...ico({ strokeWidth: 3 })} />}</span>;
+        })}
       </div>
       <div className="hack-timer"><i style={{ width: `${frac * 100}%` }} className={frac < 0.3 ? 'low' : ''} /></div>
-      <div className="hack-help">Tapez les flèches dans l&apos;ordre · une erreur fait monter l&apos;alerte · <span className="kbd">E</span> abandonner</div>
+      <div className="hack-help">{help} · une erreur fait monter l&apos;alerte · <span className="kbd">E</span> abandonner</div>
     </div>
   );
 }
@@ -369,7 +378,9 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
     return vent ? 'Trop chargé pour le conduit : posez le butin' : `${K('E')} lâcher ${t ? LOOT_NAME[t] : 'le butin'} · portez-le jusqu'au dépôt`;
   }
   const term = entitiesOf(z, 'terminal').find((t) => !st.switches.has(t.id) && near(t.x, t.y - 40, 64));
-  if (term) return `${K('E')} pirater le terminal`;
+  if (term) return `${K('E')} pirater le terminal${term.mode === 'memory' ? ' (mémoire)' : term.mode === 'mirror' ? ' (code inversé)' : ''}`;
+  const relic = entitiesOf(z, 'relic').find((r) => !st.switches.has(r.id) && near(r.x, r.y - 40, 70));
+  if (relic) return `${K('E')} prendre le fragment de télécommande · l'alarme va sonner !`;
   const panel = entitiesOf(z, 'panel').find((pn) => !st.switches.has(pn.group) && !st.switches.has(pn.id) && near(pn.x, pn.y - 40, 64));
   if (panel) return `${K('E')} activer le panneau · tous en même temps !`;
   const lootIt = (st.sys.loot as { it: [string, number, number, string, number][] } | undefined)?.it
@@ -380,7 +391,7 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   const hide = entitiesOf(z, 'hide').find((h) => cx > h.x && cx < h.x + h.w && Math.abs(me.y + PLAYER_H - h.y) < 10);
   if (hide) return me.hidden ? 'Caché : restez immobile' : `${K('S')} / ${K('↓')} s'accroupir pour se cacher`;
   const lever = entitiesOf(z, 'lever').find((l) => !st.switches.has(l.id) && near(l.x, l.y - 30));
-  if (lever) return `${K('E')} actionner le levier`;
+  if (lever) return `${K('E')} actionner le levier${lever.hold ? ` · retombe après ${Math.round(lever.hold / 60)} s` : ''}`;
   const torch = st.torches.find((t) => !t.holder && near(t.x, t.y - 30, 80));
   if (torch) return `${K('E')} prendre la torche`;
   const crate = st.crates.find((c) => !c.carriedBy && near(c.x + CRATE_SIZE / 2, c.y + CRATE_SIZE / 2, INTERACT_RANGE + 10));
