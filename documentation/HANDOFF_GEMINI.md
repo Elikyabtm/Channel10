@@ -154,30 +154,75 @@ Les six fonds actuels de l'épisode 2 sont dans `ep02/backgrounds/` du ZIP. Ils 
 
 ---
 
-## 5. Épisode 1 : à refaire ou non ?
+## 5. Épisode 1 : refaire les quatre héros (décidé)
 
-Les héros de l'épisode 1 ont été produits en **petite taille** (planches de 128 px de haut). Les refaire en 256 × 256 améliorerait la netteté. Mais l'épisode 1 est aujourd'hui **la référence de style qui fonctionne**.
+Le lot de l'épisode 2 est complet et réussi : **il devient la référence des héros pour toute la série**. Les quatre héros de l'épisode 1 sont refaits dans ce style pour que les visages soient les mêmes d'un épisode à l'autre. Seule la tenue change.
 
-**Recommandation : ne pas tout recommencer.**
+**Ce qui ne change pas** : les objets, le terrain, les ennemis et les fonds de l'épisode 1. On n'y touche pas.
 
-1. Produire l'épisode 2 complet en copiant le style de l'épisode 1.
-2. Seulement si le résultat est **au moins aussi beau** que l'épisode 1, refaire les héros de l'épisode 1 avec la même méthode : tenue d'hiver (manteau, bonnet, écharpe), mêmes animations et même format qu'au § 4.1, dossiers `<héros>/<animation>/NN.png`. Le pipeline sera adapté à ce moment-là.
-3. Les objets de l'épisode 1 sont déjà cohérents : on n'y touche pas.
+### 5.1 Les héros en tenue d'hiver
 
-Si l'on décide malgré tout de refaire l'épisode 1, voici ce que le jeu utilise réellement. Les autres fichiers du dossier sont inutilisés.
+Mêmes personnes que dans l'épisode 2 : **mêmes visages, coiffures, couleurs de peau et de cheveux, proportions et trait**. On enlève seulement la combinaison rouge, le masque et le bandeau, et on met la tenue de Winter is Coming :
 
-- **Objets** :
-  - `crate`, `checkpoint-off/on`, `lever-off/on`, `plate-off/on` ;
-  - `door-closed/open`, `portal`, `campfire-off/on`, `torch-on`.
-- **Terrain** :
-  - `ground-long`, `wall-large`, `wood-small/medium/large`, `log` ;
-  - `rock-small/medium/large`, `ice-medium`, `ice-cracked` ;
-  - `spikes-large`, `ladder-wood`, `ladder-rope`.
-- **Ennemis**, en planches de deux rangées :
-  - `ice-wolf`, `ice-warrior`, `ice-king`, `skeleton` ;
-  - rangée 1 : repos (4), marche (8), repos 2 (4) ;
-  - rangée 2 : attaque, touché, mort.
-- **Fonds** : `01-forest`, `02-village`, `03-fortress`, `04-dungeon`, `05-lake`, `06-wall`.
+| Héros | Tenue d'hiver (reprendre l'épisode 1 actuel) |
+|---|---|
+| **Aya** | Pourpoint de cuir brun, col et manchettes de fourrure claire, cape bordeaux, épée courte à la main, bottes fourrées. |
+| **Naïl** | Pourpoint de cuir sombre, grand col de fourrure, cape gris-bleu foncé, épée dans le dos, bottes fourrées. |
+| **Anna** (ex-Léa) | Capuche verte bordée de fourrure, tresse rousse sur l'épaule, cape verte, arc et carquois dans le dos. |
+| **Tom** | Pourpoint de cuir, gros col et manchettes de fourrure, cape brune, marteau de guerre dans le dos, bottes fourrées. |
+
+Dans les animations, l'arme reste **dans le dos ou à la ceinture** (sauf l'épée d'Aya, tenue basse) : les mains doivent rester libres pour porter une caisse, tirer un levier et grimper.
+
+### 5.2 Animations à produire, par héros
+
+Exactement le même découpage que l'épisode 2 : **41 images par héros**, 164 au total.
+
+| Dossier | Images | Pose |
+|---|---|---|
+| `idle` | 3 | debout, respiration |
+| `walk` | 4 | marche |
+| `run` | 5 | course |
+| `jump` | 5 | impulsion → montée |
+| `fall` | 4 | chute, bras écartés |
+| `lever` | 3 | tire un levier vers le bas |
+| `carry` | 4 | marche en portant une caisse **à deux mains devant lui** |
+| `down` | 4 | tombe et reste à terre (attend d'être réanimé) |
+| `cheer` | 5 | victoire, bras levés |
+| `climb` | 4 | grimpe à une échelle, **vu de dos** |
+
+### 5.3 Règles de format (identiques à l'épisode 2)
+
+- **256 × 256 px**, PNG, **fond transparent**.
+- Personnage **tourné vers la droite** (sauf `climb`, de dos).
+- **Pieds sur la même ligne dans toutes les images** : à 220 px du haut, comme dans l'épisode 2. Tête vers 60 px du haut.
+- **Même taille de personnage que l'épisode 2** : poser une image de l'épisode 2 à côté pour comparer.
+- **Rien d'autre dans l'image** : pas de texte ni d'étiquette (par exemple « cheer (5) »), pas d'ombre au sol, pas de bout de l'image voisine.
+
+### 5.4 Portraits en pied (pour les deux épisodes)
+
+Les écrans « Qui joue ? », le salon et la page d'accueil montrent les héros **en pied**. Pour l'instant, ceux de Bella Ciao sont agrandis depuis la pose du jeu et sont un peu flous. Il faut donc produire **8 portraits** :
+
+- 4 héros en tenue d'hiver (`ep01`) ;
+- 4 héros en tenue de casse (`ep02`), qui remplacent les bustes sur carreau blanc.
+
+Pour chaque portrait :
+
+- **en pied**, de la tête aux bottes, pose de trois-quarts, tourné vers la droite ;
+- **au moins 540 × 720 px** (portrait 3:4), personnage sur toute la hauteur ;
+- **fond transparent**, sans cadre ni carreau ;
+- le visage doit être bien lisible : le jeu en tire aussi une petite bulle ronde pour le HUD.
+
+### 5.5 Méthode conseillée
+
+1. Commencer par **un seul héros** (Aya) : `idle` + `run` + portrait. Me les envoyer : je vérifie en jeu, à côté de l'épisode 2.
+2. Si c'est bon, faire les 41 images d'Aya, puis les trois autres héros.
+3. Joindre à chaque demande :
+   - l'image **de l'épisode 2** de la même pose (pour le visage, le corps et le cadrage) ;
+   - l'image **de l'épisode 1 actuel** (pour la tenue).
+
+Consigne type :
+
+> Même personnage, même visage, même coiffure, mêmes proportions et même style de dessin que la première image jointe (épisode 2). Remplace uniquement la tenue par celle de la deuxième image (épisode 1) : [description de la tenue au § 5.1]. Pose : **[pose]**. Vue de côté, tourné vers la droite. Image 256 × 256, fond transparent, pieds à 220 px du haut, rien d'autre dans l'image.
 
 ---
 
@@ -199,8 +244,10 @@ Renvoyer les images en respectant l'arborescence ci-dessous. Elles seront :
 - vérifiées en jeu.
 
 ```
+characters/<héros>/ep01/<animation>/NN.png    (héros de l'épisode 1 refaits, § 5)
+characters/<héros>/ep01/portrait.png           (portrait en pied, § 5.4)
 characters/<héros>/ep02/<animation>/NN.png
-characters/<héros>/ep02/portrait.png
+characters/<héros>/ep02/portrait.png           (portrait en pied, § 5.4)
 levels/02-heist/props/<nom>.png
 levels/02-heist/terrain/<nom>.png
 levels/02-heist/enemies/<nom>.png
