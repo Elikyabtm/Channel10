@@ -10,7 +10,7 @@ Document à donner tel quel à un générateur d'images (ChatGPT). Mis à jour l
 
 Jeu de plateforme 2D cartoon dans le navigateur, en vue de côté, jouable seul ou en coopération en ligne de 2 à 4 joueurs.
 
-Quatre amis (Aya, Naïl, Léa, Tom) sont aspirés dans une télévision. Ils doivent traverser 10 « chaînes », chacune un épisode inspiré d'une série, pour réunir 10 fragments de télécommande et échapper à **The Director**, l'antagoniste.
+Quatre amis (Aya, Naïl, Anna, Tom) sont aspirés dans une télévision. Ils doivent traverser 10 « chaînes », chacune un épisode inspiré d'une série, pour réunir 10 fragments de télécommande et échapper à **The Director**, l'antagoniste.
 
 **Les 10 épisodes :**
 1. Winter is Coming
@@ -60,7 +60,7 @@ Quatre amis (Aya, Naïl, Léa, Tom) sont aspirés dans une télévision. Ils doi
 
 **Les 4 héros** (une image de référence de chaque personnage peut être jointe) :
 - **Aya** : longs cheveux bruns bouclés, queue de cheval avec perles dorées, cape rouge.
-- **Naïl**, **Léa** et **Tom** : joindre leur image actuelle pour garder la même apparence.
+- **Naïl**, **Anna** et **Tom** : joindre leur image actuelle pour garder la même apparence.
 
 ---
 
@@ -75,7 +75,7 @@ L'idée : la page d'accueil ressemble à une plateforme de séries.
 | Fichier | Taille | Contenu |
 | --- | --- | --- |
 | `logo-channel10.png` | 1600 × 500, transparent | Logo du jeu « CHANNEL 10 » : lettres épaisses cartoon, effet néon ou écran cathodique, petite antenne de télé ou chiffre « 10 » stylisé. |
-| `profil-aya.png`, `profil-nail.png`, `profil-lea.png`, `profil-tom.png` | 512 × 512 | Icône de profil carrée de chaque héros : buste, fond coloré uni propre à chacun (Aya violet, Naïl bleu, Léa vert, Tom orange). |
+| `profil-aya.png`, `profil-nail.png`, `profil-lea.png`, `profil-tom.png` | 512 × 512 | Icône de profil carrée de chaque héros : buste, fond coloré uni propre à chacun (Aya violet, Naïl bleu, Anna vert, Tom orange). |
 | `director.png` | 1024 × 1024, transparent | **The Director**, l'antagoniste : silhouette mystérieuse avec une tête en forme de vieille télévision ou de caméra, long manteau, mains gantées. Inquiétant mais cartoon. |
 | `fragment.png` | 512 × 512, transparent | Un fragment de télécommande brillant (cristal violet avec un bouton), pour le compteur « 3 / 10 fragments ». |
 

@@ -21,7 +21,7 @@ Côté client : prédiction locale du joueur avec le **même code** que le serve
 
 **Autorité.** Plaques, leviers, caisses, ponts, glace, ennemis, dégâts, chaleur, checkpoints, réanimation, portail de fin de zone et victoire sont décidés par le serveur. La progression (fragments, étoiles, temps) n'est enregistrée qu'à la victoire validée par la simulation serveur. Les messages inconnus sont ignorés, le débit est limité (90 msg/s, expulsion code 4002 en cas d'abus).
 
-**Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Léa, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
+**Salon.** Salon privé à code de 5 caractères, avatars uniques (Aya, Naïl, Anna, Tom), état prêt, hôte (transfert automatique), lancement de 2 à 4 joueurs. Déconnexion : délai de grâce de 30 s (le joueur est « absent », son personnage est figé), reprise automatique même après rechargement de la page (jeton en `sessionStorage`). S'il reste moins de 2 joueurs, retour propre au salon.
 
 **Interface.** Accueil façon plateforme de streaming :
 - barre du haut : Accueil, Épisodes, Multijoueur, Options, Compte ;

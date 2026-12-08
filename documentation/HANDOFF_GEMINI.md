@@ -10,7 +10,7 @@ Ce document se suffit à lui-même. Il décrit le jeu, le style, et **la liste e
 - Présenté comme une « chaîne de télé » : chaque épisode est un monde.
   - **Épisode 1, « Hiver »** : forêt enneigée, village, forteresse, donjon, lac gelé, muraille.
   - **Épisode 2, « Bella Ciao »** : casse d'une banque nationale dans l'esprit *La Casa de Papel*. Six zones : entrée, hall, salle des lasers, imprimerie, chambre forte, tunnel d'évasion.
-- **Quatre héros**, les mêmes dans tous les épisodes : **Aya, Naïl, Léa, Tom**. Seule la tenue change d'un épisode à l'autre.
+- **Quatre héros**, les mêmes dans tous les épisodes : **Aya, Naïl, Anna, Tom**. Seule la tenue change d'un épisode à l'autre.
 - Énigmes de coopération :
   - pousser et porter des caisses ;
   - plaques de pression ;

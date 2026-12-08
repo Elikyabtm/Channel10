@@ -577,12 +577,14 @@ await test('épisode 2 en solo en ligne : choix de l\'épisode, tenues, HUD d\'a
     const pOwn = await expectedOwner(page, 'aya');
     await until(async () => ((await page.locator('.profile-pic img').first().getAttribute('src')) ?? '').includes(pOwn.includes('@') ? '/aya/ep02/' : '/aya/portrait'), 3000, 'portraits cohérents avec la tenue');
     await page.getByLabel('Pseudo').fill('Braqueuse');
-    await page.getByRole('radio', { name: 'Léa' }).click();
+    await page.getByRole('radio', { name: 'Anna' }).click();
+    await sleep(300);
+    await page.screenshot({ path: `${SHOTS}/ep02-who-plays.png` });
     await page.getByRole('button', { name: 'Jouer' }).click();
     await until(async () => (await state(p))?.players.length === 1, 30000, 'partie chargée');
     assert(await page.evaluate(() => window.__c10.ctrl.episode.number) === 2, 'le serveur a lancé l\'épisode 2');
     const lOwn = await expectedOwner(page, 'lea');
-    await until(async () => (await myTexture(page)).startsWith(lOwn + ':'), 5000, `Léa affichée (${lOwn})`);
+    await until(async () => (await myTexture(page)).startsWith(lOwn + ':'), 5000, `Anna affichée (${lOwn})`);
     await page.locator('.alert-gauge').waitFor({ timeout: 5000 });
     const x0 = (await state(p)).players[0].x;
     await hold(page, 'KeyD', 600);

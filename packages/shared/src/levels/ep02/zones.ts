@@ -170,7 +170,7 @@ function printing(): ZoneDef {
   const b = new ZoneBuilder({
     id: 'ep02-z4', episode: 2, index: 3, name: "L'imprimerie", subtitle: 'Zone 4 · Le butin',
     width: 5600, background: 'ep02:backgrounds:02-04-imprimerie', cold: false, ambience: 'dust',
-    objective: 'Rapportez assez de butin au chariot de sortie (1 sac de plus par joueur). Le butin ralentit !',
+    objective: 'Rapportez assez de butin au chariot de sortie (3 objets, et 1 de plus par joueur à partir de 3). Le butin ralentit !',
   });
   b.spawnAt(140)
     .ground(0, 5600, FLOOR, 'concrete')
@@ -196,7 +196,7 @@ function printing(): ZoneDef {
       // étagère haute (passerelle à 190 px) : la caisse sert de marche pour le sac du haut
       { kind: 'crate', id: 'cr1', x: 3960, y: FLOOR },
       { kind: 'loot', id: 'l7', x: 4300, y: FLOOR, type: 'cash' },
-      { kind: 'deposit', id: 'dep1', x: 4650, y: FLOOR, w: 240, need: [2, 3, 4, 5] },
+      { kind: 'deposit', id: 'dep1', x: 4650, y: FLOOR, w: 240, need: [3, 3, 4, 5] },
       { kind: 'gate', id: 'gx', x: 5000, y: 680, w: 100, h: 200, open: { on: 'dep1' }, skin: 'portcullis' },
     )
     .hint('h1', 0, 800, 'E : ramasser le butin. Sac et lingot ralentissent et alourdissent les sauts. Les tapis roulants vous entraînent !')

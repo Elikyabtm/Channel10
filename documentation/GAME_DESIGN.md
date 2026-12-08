@@ -1,5 +1,5 @@
 # CHANNEL 10 — Ten worlds. One way out.
-Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs ou partie solo, progression linéaire. Des amis aspirés par une télévision doivent réunir dix fragments de télécommande pour échapper à The Director. Avatars Aya, Naïl, Léa, Tom.
+Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs ou partie solo, progression linéaire. Des amis aspirés par une télévision doivent réunir dix fragments de télécommande pour échapper à The Director. Avatars Aya, Naïl, Anna, Tom.
 
 ## Épisodes
 1. Winter is Coming (Game of Thrones) : froid, torches, ponts, glace, poursuite.
@@ -49,7 +49,7 @@ Répartition visée : environ 60 % de mécaniques de l'épisode 1 (caisses, levi
 1. **L'arrivée** (parking) — *apprendre la détection et les terminaux* : une caisse à poser contre le quai de chargement pour y monter, une caméra, une cachette, un garde, le premier terminal (3 flèches), un conduit de contournement.
 2. **Le grand hall** — *infiltration, coopération, chemins séparés* : échelle vers le balcon (chemin du haut) ou sol du hall (garde, chien et **drone**, qui n'éclaire que le sol sous le balcon), panneaux synchronisés (2 à 4 selon l'effectif), puis une caisse à poser sur une dalle pour garder la porte de sortie ouverte.
 3. **La salle des lasers** (sombre) — *précision et synchronisation* : lasers clignotants **ou** terminal de mémoire qui les coupe 12 s ; énigme combinée : caisse sur la dalle (le rideau laser se coupe), porte verrouillée de l'autre côté qu'un joueur ouvre au levier après être passé par le **conduit** ; drone et cachettes ; **grille cyclique** ; puis un mur de 300 px : courte échelle jusqu'au levier qui coupe la grille finale et déroule une échelle (déjà là en solo).
-4. **L'imprimerie** — *tapis roulants et butin* : un tapis au sol et deux passerelles-tapis (sens opposés), butin à rapporter au chariot (2 à 5 objets selon l'effectif), un garde contourné par les conduits, un laser, une caisse pour atteindre le sac de l'étagère.
+4. **L'imprimerie** — *tapis roulants et butin* : un tapis au sol et deux passerelles-tapis (sens opposés), butin à rapporter au chariot (3 objets en solo comme à deux, 4 à trois, 5 à quatre), un garde contourné par les conduits, un laser, une caisse pour atteindre le sac de l'étagère.
 5. **Le coffre** — *grand piratage collectif* : l'alerte ne redescend plus (très lentement en solo) ; un garde, un drapeau juste avant les terminaux ; deux terminaux temporisés à ouvrir ensemble (l'un **de mémoire**, l'autre **en miroir**), un levier qui garde la porte ouverte, panneaux, lingots à charger dans le monte-charge, puis le **deuxième fragment de télécommande** : le prendre déclenche l'alarme et ouvre la sortie.
 6. **La fuite** (tunnel, sombre) — *poursuite* : l'alarme sonne, la police avance derrière l'équipe ; chiens, **deux drones** qui guident la police, lasers, un **levier temporisé** (la grille retombe après 5 s, 10 s en solo), une **grille cyclique**, puis le portail à atteindre ensemble.
 
@@ -57,7 +57,7 @@ Répartition visée : environ 60 % de mécaniques de l'épisode 1 (caisses, levi
 
 **Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque doivent changer (`characters/<héros>/ep02`). Les dessins fournis jusqu'ici n'étaient pas dans le style de l'épisode 1 et n'avaient que 4 animations sur 8 : une tenue n'est donc affichée que si elle couvre toutes les animations du héros de base, sinon l'épisode montre les héros de l'épisode 1. Liste des dessins à produire : [BRIEF_PERSONNAGES_EP02.md](BRIEF_PERSONNAGES_EP02.md).
 
-**Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
+**Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin du coffre réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
 
 ## Suite de la série
 Chaque épisode réutilise des systèmes existants et en ajoute de nouveaux (plan détaillé : `packages/shared/src/levels/roadmap.ts`). L'épisode 10 reprend les compétences des neuf autres, en plus difficile.

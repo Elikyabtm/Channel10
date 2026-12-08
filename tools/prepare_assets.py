@@ -240,7 +240,12 @@ def prepare_skin(c, ep, manifest, contact):
             fn = f'{anim}-{i:02d}.png'; im.save(os.path.join(dest, fn), optimize=True); keys.append(fn); allf.append(im)
         entry['anims'][anim] = keys; groups.append((anim, len(keys)))
     entry['detected'] = entry['expected'] = len(allf)
-    p = clean(Image.open(f'{src}/portrait.png')); p = trim(p); p.thumbnail((360, 480)); p.save(f'{dest}/portrait.png')
+    # portrait en pied sur fond transparent, comme ceux de l'épisode 1 (même toile 360 × 480, pieds en bas) :
+    # tiré de la pose d'attente ; le portrait fourni (buste sur carreau blanc) n'est plus utilisé
+    stand = trim(clean(Image.open(f'{src}/idle/00.png')))
+    h = 470; stand = stand.resize((round(stand.width * h / stand.height), h), Image.LANCZOS)
+    p = Image.new('RGBA', (360, 480), (0, 0, 0, 0)); p.alpha_composite(stand, ((360 - stand.width) // 2, 480 - h))
+    p.save(f'{dest}/portrait.png', optimize=True)
     manifest.setdefault('skins', {}).setdefault(ep, {})[c] = entry
     contact.append((f'{c}-{ep}', allf, groups))
 

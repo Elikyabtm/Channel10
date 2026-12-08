@@ -39,6 +39,8 @@ Le plancher des passerelles a été remesuré (`CATWALK_DECK` : 61, 61, 64).
 
 Les anciens fichiers radio-* et *-source.png restent dans les sources, mais le jeu ne les utilise plus.
 
+**Portraits** : comme dans l'épisode 1, les portraits de sélection sont les héros **en pied sur fond transparent**, sur la même toile de 360 × 480. Ils sont tirés de la pose d'attente (`idle/00.png`) par `npm run assets`. Les bustes fournis sur carreau blanc (`ep02/portrait.png`) ne sont plus utilisés.
+
 **Ennemis et éléments dessinés en code (plan Bella Ciao)** :
 - **Garde** : sa pose fait maintenant 86 px de haut (92 px d'image) et sa boîte de jeu 40 × 82 px, à la taille du héros (34 × 80). Il marche sur deux poses (marche et repos alternées, 4 images/s) au lieu de glisser sur une pose fixe. Le chien fait de même, à 8 images/s.
 - **Caisse portée** : dans l'épisode 2, elle est dessinée à 52 px devant le héros, au niveau des mains, et retournée selon sa direction. Dans l'épisode 1, elle reste comme avant.

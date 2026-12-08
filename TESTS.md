@@ -184,7 +184,7 @@ Ajouts depuis le plan Bella Ciao :
   - tapis roulant qui entraîne le héros immobile ;
   - terminal miroir piraté au clavier en tapant l'inverse ;
   - fragment pris : alarme, écran rouge, porte de sortie ouverte ;
-- solo en ligne : choix de l'épisode dans « Qui joue ? », portraits en tenue, Léa en tenue dans le jeu, déplacement validé par le serveur ;
+- solo en ligne : choix de l'épisode dans « Qui joue ? », portraits en tenue, Anna en tenue dans le jeu, déplacement validé par le serveur ;
 - 2 clients : l'hôte choisit Bella Ciao dans le salon, les deux joueurs le voient, tenues et jauge des deux côtés, déplacement synchronisé ;
 - accueil : l'épisode 2 est marqué verrouillé tant que l'épisode 1 n'est pas terminé, et jouable si le serveur ouvre tout.
 

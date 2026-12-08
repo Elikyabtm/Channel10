@@ -66,7 +66,7 @@ export type AvatarId = 'aya' | 'nail' | 'lea' | 'tom';
 export const AVATARS: { id: AvatarId; name: string; color: string }[] = [
   { id: 'aya', name: 'Aya', color: '#5b7cff' },
   { id: 'nail', name: 'Naïl', color: '#ff5b6b' },
-  { id: 'lea', name: 'Léa', color: '#4fd16b' },
+  { id: 'lea', name: 'Anna', color: '#4fd16b' },
   { id: 'tom', name: 'Tom', color: '#ffc845' },
 ];
 export const AVATAR_IDS = AVATARS.map((a) => a.id);

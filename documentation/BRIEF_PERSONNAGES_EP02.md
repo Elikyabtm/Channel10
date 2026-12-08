@@ -8,7 +8,7 @@ Les héros actuels de l'épisode 2 ne sont pas dans le même style que ceux de l
 
 ## Ce qu'il faut dessiner
 
-Les quatre héros de l'épisode 1 (Aya, Naïl, Léa, Tom), **mêmes visages, coiffures, proportions et trait que dans l'épisode 1**. Seule la tenue change : combinaison rouge à capuche, bottes noires, masque blanc relevé sur la tête ou tenu à la main. Pas de neige, pas de fourrure, pas de cape.
+Les quatre héros de l'épisode 1 (Aya, Naïl, Anna, Tom), **mêmes visages, coiffures, proportions et trait que dans l'épisode 1**. Seule la tenue change : combinaison rouge à capuche, bottes noires, masque blanc relevé sur la tête ou tenu à la main. Pas de neige, pas de fourrure, pas de cape.
 
 Références de style (images actuelles de l'épisode 1) : `apps/web/public/assets/characters/<héros>/<animation>-NN.png`.
 
