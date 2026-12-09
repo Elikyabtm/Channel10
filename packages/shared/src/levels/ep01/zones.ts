@@ -203,7 +203,7 @@ function lake(): ZoneDef {
   const b = new ZoneBuilder({
     id: 'ep01-z5', episode: 1, index: 4, name: 'Le Lac Gelé', subtitle: 'Zone 5 · Glace fragile',
     width: 6400, background: 'ep01:backgrounds:05-lake', cold: true,
-    objective: 'Traversez le lac : la glace craque sous le poids. Ne restez pas immobiles.',
+    objective: 'Traversez le lac (la glace craque sous le poids) et récupérez le fragment de télécommande.',
   });
   b.spawnAt(120)
     .ground(0, 700)
@@ -211,7 +211,9 @@ function lake(): ZoneDef {
     .block(1640, 840, 260, 300, 'rock')
     .block(2860, 840, 300, 300, 'rock')
     .block(4120, 840, 300, 300, 'rock')
-    .ground(5700, 700);
+    .ground(5700, 700)
+    // cloison de glace au-dessus de la herse qui garde la sortie
+    .block(6060, 0, 80, 620, 'stone');
   const ice: [number, number, number][] = [
     [760, 860, 200], [1060, 860, 180], [1340, 860, 200],
     [2000, 860, 180], [2280, 840, 160], [2540, 860, 200],
@@ -228,16 +230,20 @@ function lake(): ZoneDef {
     { kind: 'brazier', id: 'br2', x: 3100, y: 840 },
     { kind: 'checkpoint', id: 'cp2', x: 4180, y: 840 },
     { kind: 'brazier', id: 'br3', x: 4360, y: 840 },
-    { kind: 'enemy', id: 'w2', type: 'ice-wolf', x: 6000, y: FLOOR, minX: 5800, maxX: 6100 },
+    { kind: 'enemy', id: 'w2', type: 'ice-wolf', x: 5950, y: FLOOR, minX: 5780, maxX: 6020 },
+    // le premier fragment de télécommande, pris dans la glace : le prendre ouvre la herse… et réveille le Roi de glace
+    { kind: 'relic', id: 'frag', x: 5980, y: FLOOR },
+    { kind: 'gate', id: 'gf', x: 6075, y: 620, w: 50, h: 260, open: { on: 'frag' }, skin: 'portcullis' },
   )
     .hint('h1', 0, 700, 'La glace se brise si on y reste. Plus vous êtes nombreux dessus, plus vite elle cède !')
     .hint('h2', 1640, 260, 'Allumez les braseros des îlots pour vous réchauffer', 0, 860)
+    .hint('h3', 5750, 300, 'Un fragment de télécommande ! Prenez-le (E) pour ouvrir la herse.')
     .decor(
       { key: 'ep01:props:barrel-snow', x: 600, y: FLOOR, w: 66 },
       { key: 'ep01:terrain:spike', x: 1950, y: FLOOR + 40, w: 40 },
       { key: 'ep01:props:crate-snow', x: 5800, y: FLOOR, w: 80 },
     )
-    .exit(6150, FLOOR);
+    .exit(6250, FLOOR);
   return b.build();
 }
 

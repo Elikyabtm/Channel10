@@ -9,7 +9,7 @@ import { trainingEpisode } from './training';
  */
 const REGISTRY: Record<number, () => EpisodeDef> = {
   0: trainingEpisode,
-  1: () => ({ number: 1, title: 'Winter is Coming', zones: EP01_ZONES, art: 'ep01' }),
+  1: () => ({ number: 1, title: 'Winter is Coming', zones: EP01_ZONES, art: 'ep01', systems: ['relic'] }),
   2: () => ({
     number: 2, title: 'Bella Ciao', zones: EP02_ZONES, art: 'ep02', skin: 'ep02',
     systems: ['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents', 'relic'],

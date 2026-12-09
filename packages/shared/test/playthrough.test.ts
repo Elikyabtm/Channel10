@@ -138,7 +138,12 @@ function lake(pl: Pilot) {
   pl.until('p0 sur la rive', { p0: pl.walk(5740) }, () => at(pl.p('p0'), 5740, 14) && pl.p('p0').onGround, 900);
   pl.until('p0 chasse le loup', { p0: pl.stomp('w2') }, () => !pl.w.enemies.find((e) => e.id === 'w2')!.alive, 900);
   for (const id of pl.ids) pl.until(`${id} vers la rive`, { [id]: pl.walk(5800) }, () => at(pl.p(id), 5800, 14) && pl.p(id).onGround, 900);
-  finishZone(pl, 6150);
+  // le fragment de télécommande ouvre la herse de sortie (même torche en main)
+  expect(pl.w.gates.gf).toBe(0);
+  goAndPress(pl, 'p0', 5980);
+  expect(pl.w.switches.has('frag')).toBe(true);
+  pl.until('herse levée', {}, () => pl.w.gates.gf >= 100, 120);
+  finishZone(pl, 6250);
 }
 
 function wall(pl: Pilot) {

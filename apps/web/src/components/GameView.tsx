@@ -7,7 +7,8 @@ import {
   PLAYER_MAX_HP,
 } from '@channel10/shared';
 import { sfx } from '@/lib/audio';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, HelpCircle, Menu, Siren, Snowflake, Star, Users, ico } from './Icons';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, HelpCircle, Maximize, Menu, Minimize, Siren, Snowflake, Star, Users, ico } from './Icons';
+import { enterFullscreen, exitFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from '@/lib/fullscreen';
 import { GameController, type RPlayer, type RState } from '@/game/controller';
 import type { Manifest } from '@/game/textures';
 import type { NetSession } from '@/lib/net';
@@ -125,6 +126,29 @@ export function GameView(props: Props) {
     return () => clearInterval(t);
   }, [ctrl, props]);
 
+  // plein écran : tout de suite si le navigateur l'accepte, sinon au premier clic ou à la première touche ;
+  // on en sort en quittant la partie
+  const [fs, setFs] = useState(false);
+  useEffect(() => {
+    setFs(isFullscreen());
+    const off = onFullscreenChange(setFs);
+    if (!getSettings().fullscreen) return () => { off(); void exitFullscreen(); };
+    let armed = true;
+    const first = (e: Event) => {
+      if (!armed || (e.target as Element | null)?.closest?.('[data-fs-btn]')) return; // le bouton plein écran gère lui-même
+      armed = false; void enterFullscreen();
+    };
+    void enterFullscreen().then((ok) => { if (ok) armed = false; });
+    window.addEventListener('keydown', first, true);
+    window.addEventListener('pointerdown', first, true);
+    return () => {
+      off();
+      window.removeEventListener('keydown', first, true);
+      window.removeEventListener('pointerdown', first, true);
+      void exitFullscreen();
+    };
+  }, []);
+
   const isOnline = props.mode === 'online';
   const isHost = isOnline && props.net.isHost;
   const offlineDone = !isOnline && hud?.st.phase === 'victory';
@@ -158,6 +182,8 @@ export function GameView(props: Props) {
             <span className="chip">{epTitle} · {hud.zone.name}</span>
             {hud.zone.cold && <span className="chip" title="Zone glaciale"><Snowflake {...ico()} /> Froid</span>}
             {isOnline && !solo && <span className="chip" aria-label="Nombre de joueurs"><Users {...ico()} /> {hud.st.players.filter((p) => p.status !== 'away').length}</span>}
+            <button type="button" data-fs-btn className="chip hud-btn" aria-label={fs ? 'Quitter le plein écran' : 'Plein écran'} title={fs ? 'Quitter le plein écran' : 'Plein écran'}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => { void toggleFullscreen(); }}>{fs ? <Minimize {...ico()} /> : <Maximize {...ico()} />}</button>
             <button type="button" className="chip hud-btn" aria-label="Menu pause (Échap)" title="Pause, options et retour à l'accueil (Échap)"
               onMouseDown={(e) => e.preventDefault()} onClick={() => setPaused(true)}><Menu {...ico()} /> Menu</button>
           </div>
@@ -190,6 +216,7 @@ export function GameView(props: Props) {
                 { label: 'Reprendre', onSelect: () => setPaused(false) },
                 ...(hud?.st.phase === 'playing' && hud.me?.status === 'alive' && hud.st.chase == null
                   ? [{ label: 'Revenir au dernier checkpoint', onSelect: () => { ctrl.returnToCheckpoint(); setPaused(false); } }] : []),
+                { label: fs ? 'Quitter le plein écran' : 'Plein écran', onSelect: () => { void toggleFullscreen(); } },
                 { label: 'Options', onSelect: () => setShowOpts(true) },
                 ...(!isOnline ? [{ label: 'Recommencer', onSelect: () => { setPaused(false); setRestartKey((k) => k + 1); } }] : []),
                 { label: isOnline ? 'Quitter la partie (accueil)' : 'Retour à l\'accueil', onSelect: props.onExit },
@@ -380,7 +407,7 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   const term = entitiesOf(z, 'terminal').find((t) => !st.switches.has(t.id) && near(t.x, t.y - 40, 64));
   if (term) return `${K('E')} pirater le terminal${term.mode === 'memory' ? ' (mémoire)' : term.mode === 'mirror' ? ' (code inversé)' : ''}`;
   const relic = entitiesOf(z, 'relic').find((r) => !st.switches.has(r.id) && near(r.x, r.y - 40, 70));
-  if (relic) return `${K('E')} prendre le fragment de télécommande · l'alarme va sonner !`;
+  if (relic) return `${K('E')} prendre le fragment de télécommande${z.episode === 2 ? " · l'alarme va sonner !" : ''}`;
   const panel = entitiesOf(z, 'panel').find((pn) => !st.switches.has(pn.group) && !st.switches.has(pn.id) && near(pn.x, pn.y - 40, 64));
   if (panel) return `${K('E')} activer le panneau · tous en même temps !`;
   const lootIt = (st.sys.loot as { it: [string, number, number, string, number][] } | undefined)?.it

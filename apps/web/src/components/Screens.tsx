@@ -205,6 +205,8 @@ export function OptionsPanel({ onClose }: { onClose?: () => void }) {
         <input id="flash" type="checkbox" checked={s.reduceFlash} onChange={(e) => upd({ reduceFlash: e.target.checked })} />
         <label htmlFor="hints">Afficher les astuces</label>
         <input id="hints" type="checkbox" checked={s.showHints} onChange={(e) => upd({ showHints: e.target.checked })} />
+        <label htmlFor="fullscreen">Plein écran automatique en jeu</label>
+        <input id="fullscreen" type="checkbox" checked={s.fullscreen} onChange={(e) => upd({ fullscreen: e.target.checked })} />
       </div>
       <div className="controls-list" aria-label="Contrôles">
         <span><span className="kbd">Q</span><span className="kbd">D</span>/<span className="kbd">A</span><span className="kbd">D</span>/<span className="kbd">←</span><span className="kbd">→</span></span><span>Se déplacer</span>

@@ -527,8 +527,9 @@ export class PlayScene extends Phaser.Scene {
     for (const r of entitiesOf(z, 'relic')) {
       // socle en marbre et vitrine, fragment de télécommande (boîtier noir, antenne, voyant rouge)
       const base = this.own(this.add.graphics().setDepth(5));
-      base.fillStyle(0x2b2730, 1).fillRect(r.x - 30, r.y - 64, 60, 64);
-      base.fillStyle(0xd8d0c4, 1).fillRect(r.x - 36, r.y - 70, 72, 10).fillRect(r.x - 34, r.y - 8, 68, 8);
+      const ice = this.art === 'ep01'; // épisode 1 : socle de pierre givrée
+      base.fillStyle(ice ? 0x4a5866 : 0x2b2730, 1).fillRect(r.x - 30, r.y - 64, 60, 64);
+      base.fillStyle(ice ? 0xdff4ff : 0xd8d0c4, 1).fillRect(r.x - 36, r.y - 70, 72, 10).fillRect(r.x - 34, r.y - 8, 68, 8);
       base.lineStyle(3, 0x1a0f2e, 1).strokeRect(r.x - 30, r.y - 64, 60, 64);
       const glow = this.add.image(0, 0, 'glow-purple').setScale(0.5).setBlendMode(Phaser.BlendModes.ADD);
       const dev = this.add.graphics();
@@ -1037,7 +1038,10 @@ export class PlayScene extends Phaser.Scene {
       case 'laser': sfx.laser(); if (isMe) this.flash(120, 255, 40, 60); break;
       case 'hack': if (isMe) sfx.key(); break;
       case 'hackfail': sfx.error(); if (isMe) shake(160, 0.006); break;
-      case 'relic': sfx.alarm(); shake(600, 0.008); this.flash(260, 255, 30, 30); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… ALARME !', '#ff4040'); break;
+      case 'relic':
+        if (this.art === 'ep01') { sfx.chase(); shake(700, 0.01); this.flash(260, 140, 220, 255); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… le Roi de glace s\'éveille !', '#9fe4ff'); }
+        else { sfx.alarm(); shake(600, 0.008); this.flash(260, 255, 30, 30); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… ALARME !', '#ff4040'); }
+        break;
       case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;
       case 'panel': sfx.lever(); break;
       case 'sync': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Panneaux synchronisés !', '#6dff9b'); break;

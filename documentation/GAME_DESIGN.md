@@ -18,12 +18,12 @@ Progression linéaire : chaque épisode terminé rapporte un fragment de téléc
 Priorité de développement : épisodes 1 et 2 jouables ; les épisodes suivants dans l'ordre.
 
 ## Épisode 1
-Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile. Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
+Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile, puis le premier **fragment de télécommande** sur la rive : le prendre (E, même torche en main) lève la herse de sortie et réveille le Roi de glace (début de la poursuite à la zone suivante). Mur : poursuite et portail. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
 
 **Torche, braseros et checkpoints (épisode 1).**
 - Un brasero allumé réchauffe et sert de point de reprise (seulement s'il est plus avancé que le checkpoint actuel). Au Village, les trois braseros ouvrent aussi la porte.
 - Un joueur qui meurt avec la torche la retrouve en réapparaissant, sauf si un coéquipier l'a ramassée entre-temps.
-- Une torche tombée dans l'eau ou le vide revient au dernier brasero allumé avec elle, sinon à sa place de départ.
+- Une torche lâchée en l'air (saut, coup reçu) tombe jusqu'au sol ou à une plateforme ; tombée dans l'eau ou le vide, elle revient au dernier brasero allumé avec elle, sinon à sa place de départ.
 - Menu pause : « Revenir au dernier checkpoint » pour un joueur bloqué. Validé par le serveur : joueur vivant, hors poursuite, au plus une fois toutes les 3 s. La torche suit le joueur, une caisse portée est posée.
 - Ennemis : l'épisode 1 garde des ennemis simples (un saut suffit, sauf les guerriers de glace : deux). Des ennemis plus résistants sont prévus pour les épisodes suivants.
 
@@ -70,6 +70,8 @@ Le jeu se joue aussi seul, sans bot ni coéquipier contrôlé par l'ordinateur.
 - **Progression :** une victoire en solo rapporte le fragment comme en coop.
 
 ## Interface
-TV rétro violet sombre, logo SVG, menus HTML/CSS, lobby avec code, sélection avatar, dix chaînes verrouillées progressivement, HUD, pause locale, résultats, transitions glitch. Voir references/ui-concept.png (maquette, pas interface à intégrer comme image).
+TV rétro violet sombre, logo SVG, menus HTML/CSS, lobby avec code, sélection avatar, dix chaînes verrouillées progressivement, HUD, pause locale, résultats, transitions glitch.
+
+**Plein écran** : la partie passe en plein écran à la première touche ou au premier clic (le navigateur exige une action du joueur). Un bouton du HUD et une entrée du menu pause basculent à tout moment ; Échap en sort, comme partout. L'option « Plein écran automatique en jeu » (Options) le désactive. On quitte le plein écran en quittant la partie. Voir references/ui-concept.png (maquette, pas interface à intégrer comme image).
 
 Les références aux séries sont provisoires pour un prototype privé; avant publication, obtenir les droits nécessaires ou remplacer les éléments protégés par des univers originaux.

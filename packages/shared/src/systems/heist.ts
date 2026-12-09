@@ -459,11 +459,13 @@ export class RelicSystem implements EpisodeSystem {
 
   interact(p: PlayerState) {
     const r = entitiesOf(this.w.zone, 'relic').find((x) => !this.w.switches.has(x.id) && near(p, x.x, x.y - 40, 70));
-    if (!r || p.carrying) return false;
+    if (!r) return false; // le fragment se ramasse même les mains prises (torche, butin)
     this.w.switches.add(r.id);
     p.actionTimer = 24;
     this.w.events.push({ t: 'pickup', p: p.id, e: r.id, x: r.x, y: r.y });
-    this.w.system<AlertSystem>('alert')?.trigger(r.x, r.y);
+    // épisode avec alerte (Bella Ciao) : l'alarme sonne ; sinon, simple événement scénarisé
+    const alert = this.w.system<AlertSystem>('alert');
+    if (alert) alert.trigger(r.x, r.y); else this.w.events.push({ t: 'relic', x: r.x, y: r.y });
     return true;
   }
 }

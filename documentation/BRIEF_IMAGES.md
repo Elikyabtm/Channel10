@@ -85,6 +85,8 @@ Pour **chaque épisode** de 1 à 10, quatre images :
 - `epNN-affiche.png` : **800 × 1200** (2:3). Affiche verticale de l'épisode, héros au centre.
 - `epNN-titre.png` : **1400 × 400**, transparent. Le titre de l'épisode en lettrage stylisé.
 
+Prompts prêts à copier-coller pour ces images : [PROMPTS_PRESENTATION.md](PROMPTS_PRESENTATION.md).
+
 Les dix ambiances :
 
 | N° | Titre | Ambiance (sans rien copier de la série) |

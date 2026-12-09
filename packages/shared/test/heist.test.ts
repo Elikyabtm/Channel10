@@ -21,9 +21,9 @@ function calm(w: World) {
 }
 
 describe('architecture : systèmes par épisode', () => {
-  it("l'épisode 1 n'active aucun système, l'épisode 2 active les siens", () => {
+  it("l'épisode 1 n'active que le fragment, l'épisode 2 active les siens", () => {
     const w1 = makeWorld(2, 0).w;
-    expect(w1.systems).toHaveLength(0);
+    expect(w1.systems.map((s) => s.id)).toEqual(['relic']); // seulement le fragment de télécommande
     expect(w1.snapshot().sys).toBeUndefined();
     const w2 = world(2, 0).w;
     expect(w2.systems.map((s) => s.id)).toEqual(['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents', 'relic']);

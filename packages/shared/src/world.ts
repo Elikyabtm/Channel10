@@ -892,7 +892,7 @@ export class World {
         const l = this.zone.entities.find((e) => e.id === id) as Ent<'lever'>;
         return [id, t, this.timedHold(l.hold ?? t)] as [string, number, number];
       }) : undefined,
-      sys: this.systems.length ? Object.fromEntries(this.systems.filter((s) => s.snapshot).map((s) => [s.id, s.snapshot!()])) : undefined,
+      sys: this.systems.some((s) => s.snapshot) ? Object.fromEntries(this.systems.filter((s) => s.snapshot).map((s) => [s.id, s.snapshot!()])) : undefined,
     };
   }
 }

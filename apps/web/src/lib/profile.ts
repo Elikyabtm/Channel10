@@ -7,8 +7,10 @@ export interface Settings {
   /** Remplace les éclairs plein écran par une teinte légère (photosensibilité). */
   reduceFlash: boolean;
   showHints: boolean;
+  /** Passe le jeu en plein écran au premier clic ou à la première touche de la partie. */
+  fullscreen: boolean;
 }
-const DEFAULTS: Settings = { volume: 0.6, sfx: true, music: true, shakeStrength: 1, reduceFlash: false, showHints: true };
+const DEFAULTS: Settings = { volume: 0.6, sfx: true, music: true, shakeStrength: 1, reduceFlash: false, showHints: true, fullscreen: true };
 
 function safeGet(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } }

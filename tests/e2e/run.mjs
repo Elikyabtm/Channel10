@@ -447,6 +447,35 @@ const expectedOwner = (page, avatar) => page.evaluate(async (a) => {
 }, avatar);
 const myAvatar = (page) => page.evaluate(() => window.__c10.ctrl.lastRenderState.players.find((p) => p.isMe).avatar);
 
+await test('plein écran (première touche, bouton) et fragment de télécommande de l\'épisode 1', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  try {
+    await page.goto(`${BASE}/?dev=1&ep=1&zone=4`);
+    await nav(page, 'Entraînement').click({ timeout: 15000 });
+    await page.getByRole('menuitem', { name: /Commencer/ }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, 'Lac gelé chargé');
+    const fs = () => page.evaluate(() => !!document.fullscreenElement);
+    await page.keyboard.press('ArrowRight');
+    await until(fs, 3000, 'plein écran à la première touche');
+    await page.getByRole('button', { name: 'Quitter le plein écran' }).click();
+    await until(async () => !(await fs()), 3000, 'sortie par le bouton');
+    await page.getByRole('button', { name: 'Plein écran', exact: true }).click();
+    await until(fs, 3000, 'retour en plein écran par le bouton');
+    // fragment de télécommande sur la rive : E le prend, la herse se lève
+    await page.evaluate(() => { const w = window.__c10.ctrl.world; for (const e of w.enemies) e.alive = false; const pl = w.players.get('me'); pl.x = 5980 - 17; pl.y = 800; pl.vx = 0; pl.vy = 0; });
+    await page.getByText('prendre le fragment de télécommande').waitFor({ timeout: 3000 });
+    await page.keyboard.press('KeyE');
+    await until(() => page.evaluate(() => window.__c10.ctrl.lastRenderState.switches.has('frag')), 3000, 'fragment pris');
+    await until(() => page.evaluate(() => window.__c10.ctrl.world.gates.gf >= 100), 3000, 'herse de sortie levée');
+    await page.screenshot({ path: `${SHOTS}/ep01-relic-taken.png` });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
 await test('épisode 2 (aperçu ?dev=1) : tenue Bella Ciao, cachette, piratage d\'un terminal au clavier', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
