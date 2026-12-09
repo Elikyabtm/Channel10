@@ -53,6 +53,9 @@ export function drawbridgeRects(d: Ent<'drawbridge'>, open: number): { solid: Re
   return { solid: null, platform: null };
 }
 
+/** Vitesse de chute d'une torche lâchée (px par tick). */
+const TORCH_FALL = 14;
+
 export function buildCollider(zone: ZoneDef, v: DynView, selfId: string | null): Collider {
   // tapis roulants : la référence porte la vitesse, appliquée par stepPlayerMovement (serveur et prédiction à l'identique)
   const belt = (s: { belt?: number }) => (s.belt ? { ref: 'belt:' + s.belt } : {});
@@ -488,8 +491,16 @@ export class World {
   }
 
   private stepTorches() {
+    let col: Collider | null = null;
     for (const t of this.torches) {
       if (!t.holder) {
+        // une torche lâchée en l'air (saut, coup reçu, échelle) tombe jusqu'au sol : jamais suspendue hors d'atteinte
+        col ??= buildCollider(this.zone, this.view(), null);
+        let land = Infinity;
+        for (const r of [...col.solids, ...col.platforms]) {
+          if (t.x >= r.x && t.x <= r.x + r.w && r.y >= t.y - 0.5 && r.y <= t.y + TORCH_FALL) land = Math.min(land, r.y);
+        }
+        t.y = land !== Infinity ? land : t.y + TORCH_FALL;
         // torche tombée dans l'eau / le vide : elle revient à sa place (pas de softlock)
         const r = { x: t.x - 10, y: t.y - 40, w: 20, h: 40 };
         if (this.zone.killZones.some((k) => overlaps(r, k)) || t.y > this.zone.height) {

@@ -8,7 +8,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **87 / 87** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **88 / 88** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **15 / 15**, 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
@@ -48,6 +48,15 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 - Mourir avec la torche : elle revient au joueur à sa réapparition, sauf si un coéquipier l'a ramassée.
 - Une torche tombée dans le vide revient au dernier brasero allumé.
 - « Revenir au dernier checkpoint » : la torche est conservée, la demande est refusée si elle est répétée en moins de 3 s, si le joueur est mort ou pendant la poursuite.
+
+### Torche lâchée en l'air (`packages/shared/test/torch-drop.test.ts`)
+
+Défaut signalé par le propriétaire du projet : dans la zone 2 de l'épisode 1, en solo, la herse ne s'ouvrait « parfois » pas.
+
+- **Cause trouvée** : une torche lâchée en l'air (E pendant un saut, ou coup reçu) restait suspendue là où elle avait été lâchée. Au-dessus du vide, elle était hors d'atteinte, et sans torche on ne pouvait plus allumer les braseros.
+- **Correction** : une torche libre tombe désormais jusqu'au sol ou jusqu'à une plateforme. Si elle tombe dans le vide, elle revient à son dernier brasero.
+- **Le test** lâche la torche en plein saut, au-dessus du sol puis au-dessus du vide.
+- **Test exploratoire** (300 parties aléatoires en solo, non gardé dans la suite) : chutes dans le vide, morts, retours au checkpoint et torche lâchée entre les braseros. La herse s'est ouverte à chaque fois. La logique des braseros n'était donc pas en cause.
 
 ### Parcours complet de l'épisode 1 (`packages/shared/test/playthrough.test.ts`)
 
