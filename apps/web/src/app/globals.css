@@ -170,6 +170,10 @@ button { font-family: inherit; }
 .top10:focus-visible, .grid-poster:focus-visible { outline: none; }
 .poster-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 10px; font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.1; text-align: left;
   background: linear-gradient(0deg, rgba(0,0,0,.85), transparent); }
+.poster-title.has-logo { padding: 40px 8px 8px; display: flex; justify-content: center; }
+.poster-title.has-logo img { width: 100%; height: auto; filter: drop-shadow(0 3px 6px rgba(0,0,0,.7)); }
+.title-logo { display: block; width: min(100%, 520px); height: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,.65)); }
+.ep-title .title-logo { width: min(100%, 360px); }
 .poster-num { position: absolute; top: 8px; left: 10px; font-family: var(--mono); font-size: 11px; color: #fff; text-shadow: 0 2px 4px #000; }
 .art-glyph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 54px; opacity: .85; filter: drop-shadow(0 6px 12px rgba(0,0,0,.5)); padding-bottom: 30%; }
 .art-glyph.big { font-size: 120px; padding-bottom: 0; }

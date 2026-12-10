@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AVATARS, getEpisode } from '@channel10/shared';
-import { CATALOG, artBackground, type CatalogEntry } from '@/lib/catalog';
+import { CATALOG, artBackground, finalArt, titleArt, type CatalogEntry } from '@/lib/catalog';
 import { fetchProgress, isUnlocked, type ServerProgress } from '@/lib/profile';
 import { portrait } from './AvatarCard';
 import { Check, ChevronLeft, ChevronRight, EpisodeIcon, Gem, Info, Lock, Play, Stars, X, ico } from './Icons';
@@ -16,6 +16,21 @@ export function useProgress() {
   const [prog, setProg] = useState<ServerProgress | null>(null);
   useEffect(() => { fetchProgress().then(setProg); }, []);
   return prog;
+}
+
+/** Titre d'un épisode : logo détouré s'il existe, sinon texte. */
+function EpisodeTitle({ e }: { e: CatalogEntry }) {
+  const logo = titleArt(e);
+  // eslint-disable-next-line @next/next/no-img-element
+  return logo ? <img className="title-logo" src={logo} alt={e.title} /> : <>{e.title}</>;
+}
+
+/** Bas d'affiche : rien de visible si l'affiche contient déjà le logo, sinon logo ou texte. */
+function PosterTitle({ e }: { e: CatalogEntry }) {
+  if (e.posterLogo && finalArt(e, 'affiche')) return <span className="sr-only">{e.title}</span>;
+  const logo = titleArt(e);
+  // eslint-disable-next-line @next/next/no-img-element
+  return logo ? <span className="poster-title has-logo"><img src={logo} alt={e.title} /></span> : <span className="poster-title">{e.title}</span>;
 }
 
 /** Rangée horizontale défilante avec flèches (souris) ; au clavier, Tab parcourt les cartes. */
@@ -81,7 +96,7 @@ export function EpisodeModal({ e, prog, onClose, onSolo, onMulti }: {
           {!e.still && <span className="art-glyph big" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
           <button ref={closeRef} className="ep-close" aria-label="Fermer" onClick={onClose}><X {...ico()} /></button>
           <div className="ep-modal-head">
-            <h2 id="ep-modal-title" className="ep-title">{e.title}</h2>
+            <h2 id="ep-modal-title" className="ep-title"><EpisodeTitle e={e} /></h2>
             <div className="hero-actions">
               {e.available && unlocked ? (
                 <>
@@ -142,7 +157,7 @@ export function Home({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti
         <div className="hero-shade" />
         <div className="hero-content">
           <p className="hero-kicker"><span className="kicker-badge">10</span> CHAÎNE 1 · À LA UNE</p>
-          <h1 className="hero-title">{featured.title}</h1>
+          <h1 className="hero-title"><EpisodeTitle e={featured} /></h1>
           <Meta e={featured} prog={prog} />
           <p className="hero-synopsis">{featured.synopsis}</p>
           <div className="hero-actions">
@@ -165,7 +180,7 @@ export function Home({ onSolo, onMulti }: { onSolo: (n: number) => void; onMulti
               <span className="top10-num" aria-hidden="true">{e.number}</span>
               <span className="poster" style={{ backgroundImage: artBackground(e, 'affiche') }}>
                 {!e.still && <span className="art-glyph" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
-                <span className="poster-title">{e.title}</span>
+                <PosterTitle e={e} />
                 {!e.available && <span className="badge-soon">Bientôt</span>}
                 {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon" aria-label="Verrouillé"><Lock {...ico()} /></span>}
                 {prog?.fragments.includes(e.number) && <span className="badge-done" aria-label="Terminé"><Check {...ico()} /></span>}
@@ -221,7 +236,7 @@ export function EpisodesGrid({ onSolo, onMulti }: { onSolo: (n: number) => void;
             <span className="poster" style={{ backgroundImage: artBackground(e, 'affiche') }}>
               {!e.still && <span className="art-glyph" aria-hidden="true"><EpisodeIcon name={e.glyph} /></span>}
               <span className="poster-num">{String(e.number).padStart(2, '0')}</span>
-              <span className="poster-title">{e.title}</span>
+              <PosterTitle e={e} />
               {!e.available && <span className="badge-soon">Bientôt</span>}
               {e.available && !isUnlocked(prog, e.number) && <span className="badge-soon" aria-label="Verrouillé"><Lock {...ico()} /></span>}
               {prog?.episodes[e.number] && <span className="badge-done" aria-label="Terminé"><Stars n={prog.episodes[e.number]!.stars} showEmpty={false} /></span>}

@@ -1,5 +1,7 @@
 # CHANNEL 10 : prompts des images de présentation
 
+> **Déjà livrées (intégrées au site) :** épisodes 01 et 02, les quatre images chacun. Sources dans `art/source/ui/`, préparées par `python3 tools/prepare_ui_art.py` (JPEG redimensionnés, logos détourés en WebP), inscrites dans `UI_ART` (`apps/web/src/lib/catalog.ts`). Le logo remplace le titre texte de l'accueil, de la fiche épisode et du bas des affiches (sauf l'affiche de Bella Ciao, qui le contient déjà).
+
 Prompts prêts à copier-coller dans le générateur d'images, pour les images du site (accueil, rangées d'épisodes, fiche d'épisode). Chaque prompt est complet : on peut l'envoyer seul.
 
 **À chaque demande, joindre les images de référence des héros** : les portraits et une pose de `art/source/characters/<héros>/ep02/`. Ce sont les visages officiels.
