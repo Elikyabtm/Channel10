@@ -52,7 +52,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 ### Zone 6 plus difficile (`packages/shared/test/wall-ice.test.ts`)
 
 - La glace de la poursuite cède après 0,5 s debout dessus, en solo comme à 4 joueurs. Elle tient encore à 0,4 s.
-- Le parcours complet (solo, 2, 3, 4 joueurs) franchit la crevasse et l'escalier de glace sans s'arrêter, avec le front à 210 px/s. Un joueur parfait garde environ 7 s d'avance au portail ; une chute dans la crevasse coûte la zone en solo.
+- Le parcours complet (solo, 2, 3, 4 joueurs) franchit la crevasse et l'escalier de glace sans s'arrêter, avec le front à 210 px/s. Un joueur parfait garde environ 8 à 10 s d'avance sur le front ; une chute dans la crevasse coûte la zone en solo.
 - Limite : pas encore joué à la main ; la durée (30 ticks) et la vitesse du front sont à ajuster en jouant.
 
 ### Torche lâchée en l'air (`packages/shared/test/torch-drop.test.ts`)
