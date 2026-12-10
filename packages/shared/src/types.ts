@@ -49,7 +49,7 @@ export type EntityDef =
   | { kind: 'gate'; id: string; x: number; y: number; w: number; h: number; open: Condition; skin?: 'portcullis' | 'door' }
   | { kind: 'drawbridge'; id: string; x: number; y: number; w: number; open: Condition }
   | { kind: 'ladder'; id: string; x: number; y: number; h: number; active?: Condition; skin?: 'wood' | 'rope' }
-  | { kind: 'fragileIce'; id: string; x: number; y: number; w: number }
+  | { kind: 'fragileIce'; id: string; x: number; y: number; w: number; /** ticks debout avant rupture (75 par défaut) */ limit?: number }
   | { kind: 'spikes'; id: string; x: number; y: number; w: number; period?: number; activeTicks?: number; offset?: number }
   | { kind: 'torch'; id: string; x: number; y: number }
   | { kind: 'brazier'; id: string; x: number; y: number; lit?: boolean }
@@ -185,7 +185,7 @@ export interface EnemyState {
   /** Ticks restants de poursuite (ennemi qui a repéré un joueur). */
   alerted: number;
 }
-export interface IceState { id: string; x: number; y: number; w: number; stress: number; broken: number /* ticks restants avant reformation, 0 = intact */ }
+export interface IceState { id: string; x: number; y: number; w: number; limit: number; stress: number; broken: number /* ticks restants avant reformation, 0 = intact */ }
 export interface TorchState { id: string; x: number; y: number; holder: string | null }
 
 export interface GameEvent {

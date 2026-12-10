@@ -8,7 +8,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **88 / 88** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
+| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **89 / 89** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **15 / 15**, 2 tests des comptes ignorés ; puis le nouveau test plein écran + fragment de l'épisode 1 seul : **1 / 1** |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
@@ -48,6 +48,12 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 - Mourir avec la torche : elle revient au joueur à sa réapparition, sauf si un coéquipier l'a ramassée.
 - Une torche tombée dans le vide revient au dernier brasero allumé.
 - « Revenir au dernier checkpoint » : la torche est conservée, la demande est refusée si elle est répétée en moins de 3 s, si le joueur est mort ou pendant la poursuite.
+
+### Zone 6 plus difficile (`packages/shared/test/wall-ice.test.ts`)
+
+- La glace de la poursuite cède après 0,5 s debout dessus, en solo comme à 4 joueurs. Elle tient encore à 0,4 s.
+- Le parcours complet (solo, 2, 3, 4 joueurs) franchit la crevasse et l'escalier de glace sans s'arrêter, avec le front à 210 px/s. Un joueur parfait garde environ 7 s d'avance au portail ; une chute dans la crevasse coûte la zone en solo.
+- Limite : pas encore joué à la main ; la durée (30 ticks) et la vitesse du front sont à ajuster en jouant.
 
 ### Torche lâchée en l'air (`packages/shared/test/torch-drop.test.ts`)
 

@@ -147,7 +147,7 @@ function lake(pl: Pilot) {
 }
 
 function wall(pl: Pilot) {
-  const opts = { jumpAt: [4660] };
+  const opts = { jumpAt: [4730, 4915, 5140, 5365] };
   // course : chacun file vers le portail ; un joueur rattrapé réapparaît près d'un coéquipier
   const climbThenRun = (id: string): Ctrl => {
     const toLadder = pl.walk(2276, { noJump: false, tol: 4 });

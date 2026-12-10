@@ -254,7 +254,7 @@ function wall(): ZoneDef {
     width: 7200, background: 'ep01:backgrounds:06-wall', cold: false,
     objective: 'Le Roi de glace arrive ! Fuyez jusqu\'au portail, tous ensemble.',
     respawnMode: 'teammate',
-    chase: { triggerX: 700, startX: -150, speed: 165, maxX: 7000 },
+    chase: { triggerX: 700, startX: -150, speed: 210, maxX: 7000 },
   });
   b.spawnAt(140)
     .ground(0, 1400)
@@ -265,20 +265,25 @@ function wall(): ZoneDef {
     .block(2300, 560, 500, 320, 'stone')
     .pit(3800, 600)
     .ground(4400, 1200)
-    .plat(4700, 760, 200, 'wood')
-    .plat(4950, 650, 200, 'wood')
-    .plat(5200, 540, 200, 'wood')
     .block(5450, 440, 400, 440, 'stone')
     .ground(5600, 1600)
     .add(
       { kind: 'enemy', id: 'king', type: 'ice-king', x: 0, y: FLOOR, minX: 0, maxX: 0 },
       { kind: 'ladder', id: 'ld1', x: 2256, y: 560, h: 320, skin: 'rope' },
-      { kind: 'fragileIce', id: 'fi1', x: 3820, y: 860, w: 180 },
-      { kind: 'fragileIce', id: 'fi2', x: 4060, y: 840, w: 160 },
-      { kind: 'fragileIce', id: 'fi3', x: 4270, y: 860, w: 150 },
+      // glace qui cède en une demi-seconde : il faut enchaîner les sauts sans s'arrêter
+      { kind: 'fragileIce', id: 'fi1', x: 3820, y: 860, w: 150, limit: 30 },
+      { kind: 'fragileIce', id: 'fi2', x: 4040, y: 830, w: 130, limit: 30 },
+      { kind: 'fragileIce', id: 'fi3', x: 4250, y: 860, w: 130, limit: 30 },
+      // l'escalier vers le rempart est lui aussi en glace fragile
+      { kind: 'fragileIce', id: 'fi4', x: 4780, y: 760, w: 170, limit: 30 },
+      { kind: 'fragileIce', id: 'fi5', x: 5010, y: 650, w: 170, limit: 30 },
+      { kind: 'fragileIce', id: 'fi6', x: 5230, y: 540, w: 170, limit: 30 },
+      { kind: 'enemy', id: 'sk2', type: 'skeleton', x: 1900, y: FLOOR, minX: 1650, maxX: 2200 },
       { kind: 'enemy', id: 'sk1', type: 'skeleton', x: 3300, y: FLOOR, minX: 2900, maxX: 3700 },
       { kind: 'enemy', id: 'w1', type: 'ice-wolf', x: 6200, y: FLOOR, minX: 5950, maxX: 6450 },
+      { kind: 'enemy', id: 'w2', type: 'ice-wolf', x: 4600, y: FLOOR, minX: 4450, maxX: 5400 },
     )
+    .hint('h3', 3600, 800, 'La glace cède vite : sautez sans vous arrêter !')
     .hint('h1', 0, 800, 'Courez ! Le front de glace avance. Un joueur tombé réapparaît près d\'un coéquipier.')
     .hint('h2', 6300, 900, 'Le portail ne s\'ouvre que si toute l\'équipe est dedans')
     .soloHint('h1', 'Courez ! Le front de glace avance. S\'il vous rattrape, la zone recommence.')

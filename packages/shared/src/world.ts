@@ -226,7 +226,7 @@ export class World {
       const st = ENEMY_STATS[e.type];
       return { id: e.id, type: e.type, x: e.x - st.w / 2, y: e.y - st.h, w: st.w, h: st.h, vx: 0, vy: 0, dir: -1 as const, minX: e.minX, maxX: e.maxX, alive: true, anim: 'walk' as const, timer: 0, stompable: st.stompable, speed: st.speed, hp: st.hp, deadTimer: 0, alerted: 0 };
     });
-    this.ice = entitiesOf(z, 'fragileIce').map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.w, stress: 0, broken: 0 }));
+    this.ice = entitiesOf(z, 'fragileIce').map((i) => ({ id: i.id, x: i.x, y: i.y, w: i.w, limit: i.limit ?? 75, stress: 0, broken: 0 }));
     this.torches = entitiesOf(z, 'torch').map((t) => ({ id: t.id, x: t.x, y: t.y, holder: null }));
     this.torchHome.clear();
     this.torchAtDeath.clear();
@@ -575,10 +575,12 @@ export class World {
       const load = [...this.players.values()].filter((p) => p.status === 'alive' && p.groundRef === 'ice:' + i.id).length
         + this.crates.filter((c) => !c.carriedBy && Math.abs(c.y + CRATE_SIZE - i.y) < 2 && c.x + CRATE_SIZE > i.x && c.x < i.x + i.w).length;
       const before = i.stress;
-      if (load > 0) i.stress += load;
-      else i.stress = Math.max(0, i.stress - 0.6);
-      if (before < 40 && i.stress >= 40) this.events.push({ t: 'crack', e: i.id, x: i.x + i.w / 2, y: i.y });
-      if (i.stress >= 75) {
+      // glace « rapide » : le poids ne s'additionne pas, sinon une équipe la briserait instantanément
+      if (load > 0) i.stress += i.limit < 75 ? 1 : load;
+      else i.stress = Math.max(0, i.stress - 0.6 * i.limit / 75);
+      const crack = i.limit * 40 / 75;
+      if (before < crack && i.stress >= crack) this.events.push({ t: 'crack', e: i.id, x: i.x + i.w / 2, y: i.y });
+      if (i.stress >= i.limit) {
         i.broken = 4 * TICK_RATE; i.stress = 0;
         this.events.push({ t: 'break', e: i.id, x: i.x + i.w / 2, y: i.y });
         for (const p of this.players.values()) if (p.groundRef === 'ice:' + i.id) { p.onGround = false; p.groundRef = null; }
@@ -878,7 +880,7 @@ export class World {
       ]),
       cr: this.crates.map((c) => [c.id, r(c.x), r(c.y), c.carriedBy ?? '']),
       en: this.enemies.filter((e) => e.alive || e.deadTimer > 0).map((e) => [e.id, r(e.x), r(e.y), e.dir, e.alive ? e.anim : 'die', e.alive ? 1 : 0]),
-      ic: this.ice.map((i) => [i.id, Math.min(100, Math.round(i.stress / 75 * 100)), i.broken > 0 ? 1 : 0]),
+      ic: this.ice.map((i) => [i.id, Math.min(100, Math.round(i.stress / i.limit * 100)), i.broken > 0 ? 1 : 0]),
       to: this.torches.map((t) => [t.id, r(t.x), r(t.y), t.holder ?? '']),
       sw: [...this.switches],
       gt: Object.entries(this.gates).map(([k, v]) => [k, Math.round(v)]),
