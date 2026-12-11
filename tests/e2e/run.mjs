@@ -447,6 +447,43 @@ const expectedOwner = (page, avatar) => page.evaluate(async (a) => {
 }, avatar);
 const myAvatar = (page) => page.evaluate(() => window.__c10.ctrl.lastRenderState.players.find((p) => p.isMe).avatar);
 
+await test('téléphone (Pixel 7, tactile) : stick, bouton Saut, astuces adaptées, invite à tourner l\'écran en portrait', async () => {
+  const { devices } = require('playwright');
+  const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/?dev=1`);
+  await nav(page, 'Entraînement').click({ timeout: 15000 });
+  await page.getByRole('menuitem', { name: /Commencer/ }).click();
+  const p = { page };
+  await until(async () => (await state(p))?.players.length === 1, 30000, 'entraînement chargé');
+  await page.locator('.tc-stick').waitFor({ timeout: 10000 });
+  assert(await page.locator('.rotate-hint').isHidden(), 'pas d\'invite à tourner en paysage');
+  const hint = await page.locator('.hint').textContent();
+  assert(/Stick/.test(hint) && !/Espace/.test(hint), `astuce tactile : ${hint}`);
+  const x0 = (await state(p)).players[0].x;
+  const s = await page.locator('.tc-stick').boundingBox();
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2); await page.mouse.down();
+  await page.mouse.move(s.x + s.width / 2 + 50, s.y + s.height / 2, { steps: 3 });
+  await sleep(600);
+  await page.mouse.up();
+  const x1 = (await state(p)).players[0].x;
+  assert(x1 > x0 + 60, `le stick déplace le personnage (${x0} -> ${x1})`);
+  const y0 = (await state(p)).players[0].y;
+  const j = await page.locator('.tc-btn.jump').boundingBox();
+  await page.mouse.move(j.x + j.width / 2, j.y + j.height / 2); await page.mouse.down(); await sleep(200);
+  const y1 = (await state(p)).players[0].y; await page.mouse.up();
+  assert(y1 < y0 - 30, `le bouton Saut fait sauter (${y0} -> ${y1})`);
+  await page.screenshot({ path: `${SHOTS}/mobile-paysage.png` });
+  await ctx.close();
+  const ctx2 = await browser.newContext({ ...devices['Pixel 7'] });
+  const pg = await ctx2.newPage();
+  await pg.goto(`${BASE}/?dev=1`);
+  await nav(pg, 'Entraînement').click({ timeout: 15000 });
+  await pg.getByRole('menuitem', { name: /Commencer/ }).click();
+  await pg.locator('.rotate-hint').waitFor({ state: 'visible', timeout: 30000 });
+  await ctx2.close();
+});
+
 await test('plein écran (première touche, bouton) et fragment de télécommande de l\'épisode 1', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();

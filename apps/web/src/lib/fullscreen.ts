@@ -15,6 +15,8 @@ export async function enterFullscreen(): Promise<boolean> {
     if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
     else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
     else return false;
+    // téléphone : garder le paysage (Android ; ignoré ailleurs)
+    try { await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'); } catch { /* non pris en charge */ }
     return true;
   } catch { return false; } // refusé : il faut un clic ou une touche de l'utilisateur
 }

@@ -103,6 +103,8 @@ Régénère `apps/web/public/assets` et `manifest.json` depuis `art/source` (Pyt
 | Grimper / descendre | Z/W/↑, S/↓ (échelles) ; S + Espace traverse une plateforme |
 | Interagir (levier, caisse, torche, terminal, panneau, butin, conduit) | E |
 | Se cacher (épisode 2, derrière un bureau ou une palette) | S/↓ maintenu, immobile |
+
+**Téléphone et tablette** : commandes à l'écran dès que l'appareil est tactile (ou avec `?touch=1`) : stick à gauche (bouger, grimper, s'accroupir, flèches du piratage), boutons **Saut**, **E** (agir) et **F** (aider) à droite. Le jeu se joue en paysage : en portrait, une invite demande de tourner le téléphone ; en plein écran, Android garde le paysage. Les astuces remplacent les touches du clavier par les commandes tactiles.
 | Pirater un terminal (épisode 2) | flèches dans l'ordre affiché ; E ou saut pour abandonner |
 | Coopération (courte échelle) | F |
 | Pause locale (ne fige pas les autres), retour à l'accueil | Échap, P ou bouton « ☰ Menu » en haut à droite |

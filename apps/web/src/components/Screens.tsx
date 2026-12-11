@@ -33,7 +33,7 @@ export function MultiScreen({ net, onJoined, back }: { net: NetSession; onJoined
     <>
       <h1 className="title">Multijoueur</h1>
       <p className="subtitle">Coopération en ligne de 2 à 4 joueurs · salon privé avec code</p>
-      <div className="panel" style={{ display: 'grid', gap: 16, minWidth: 'min(460px, 90%)' }}>
+      <div className="panel" style={{ display: 'grid', gap: 16, width: 'min(460px, 100%)' }}>
         <div className="field">
           <label htmlFor="pseudo">Pseudo</label>
           <input id="pseudo" className="input" maxLength={16} value={name} onChange={(e) => setN(e.target.value)} placeholder="Votre pseudo" autoComplete="nickname" />
@@ -319,7 +319,7 @@ export function AccountScreen({ back }: { back: () => void }) {
       <h1 className="title">Compte</h1>
       {account === undefined && <p>Chargement…</p>}
       {recovery && account && (
-        <form className="panel account" style={{ display: 'grid', gap: 14, minWidth: 'min(460px, 90%)' }} onSubmit={async (e) => {
+        <form className="panel account" style={{ display: 'grid', gap: 14, width: 'min(460px, 100%)' }} onSubmit={async (e) => {
           e.preventDefault(); setErr('');
           if (pw !== pw2) { setErr('Les deux mots de passe ne sont pas identiques.'); return; }
           setBusy(true); const r = await setNewPassword(pw); setBusy(false);
@@ -338,14 +338,14 @@ export function AccountScreen({ back }: { back: () => void }) {
         <>{msg && <p style={{ color: 'var(--ok)', margin: '0 0 10px' }} role="status">{msg}</p>}</>
       )}
       {account && !recovery && (
-        <div className="panel account" style={{ display: 'grid', gap: 12, minWidth: 'min(460px, 90%)' }}>
+        <div className="panel account" style={{ display: 'grid', gap: 12, width: 'min(460px, 100%)' }}>
           <p style={{ margin: 0 }}>Connecté : <strong>{account.pseudo || account.email}</strong><br /><span className="muted">{account.email}</span></p>
           <p style={{ margin: 0 }}><Gem {...ico()} /> {prog?.fragments.length ?? 0} / 10 fragments · votre progression vous suit sur tous vos appareils.</p>
           <button className="btn" onClick={() => signOut()}>Se déconnecter</button>
         </div>
       )}
       {account === null && (
-        <form className="panel account" onSubmit={submit} style={{ display: 'grid', gap: 14, minWidth: 'min(460px, 90%)' }}>
+        <form className="panel account" onSubmit={submit} style={{ display: 'grid', gap: 14, width: 'min(460px, 100%)' }}>
           <div className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={mode === 'in'} className={`tab${mode === 'in' ? ' on' : ''}`} onClick={() => { setMode('in'); setErr(''); }}>Se connecter</button>
             <button type="button" role="tab" aria-selected={mode === 'up'} className={`tab${mode === 'up' ? ' on' : ''}`} onClick={() => { setMode('up'); setErr(''); }}>Créer un compte</button>

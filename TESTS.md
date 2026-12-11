@@ -10,7 +10,7 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
 | Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **89 / 89** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **16 / 16**, 2 tests des comptes ignorés ; puis le nouveau test plein écran + fragment de l'épisode 1 seul : **1 / 1** |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **17 / 17** (dont téléphone tactile émulé), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
@@ -215,7 +215,8 @@ Ajouts depuis le plan Bella Ciao :
 
 ## Limites connues
 
-- **Manette** : testée uniquement avec une manette simulée (API Gamepad remplacée dans le navigateur), pas avec une vraie manette. La disposition « standard » est supposée ; une manette non standard peut avoir d'autres numéros de boutons. Pas encore de commandes tactiles ni de réassignation des touches.
+- **Manette** : testée uniquement avec une manette simulée (API Gamepad remplacée dans le navigateur), pas avec une vraie manette. La disposition « standard » est supposée ; une manette non standard peut avoir d'autres numéros de boutons. Pas de réassignation des touches.
+- **Téléphone** : testé dans Chromium avec l'émulation Pixel 7 (paysage : stick, bouton Saut, astuces tactiles ; portrait : invite à tourner). Pas encore essayé sur un vrai téléphone, ni dans Safari iOS (sur iPhone, Safari ne permet pas le plein écran d'une page ni le verrouillage du paysage : la barre du navigateur reste visible). Le jeu garde le format 16:9 : sur un écran très allongé, des bandes noires restent sur les côtés ; le stick et les boutons s'y placent.
 - **Sensations (caméra, tremblements, étirement, flashs réduits)** : vérifiées par capture d'écran et sans erreur console ; le ressenti reste à juger manette ou clavier en main.
 
 - **Déploiement.** Client sur Vercel et serveur sur Railway (`channel10-production.up.railway.app`), mis en place par le propriétaire du projet le 3 décembre 2026, qui a confirmé que le jeu fonctionne en ligne. Ce fonctionnement n'a pas pu être vérifié depuis l'environnement de développement, dont le réseau bloque l'accès à Railway ; aucun test automatisé n'a été lancé contre la version en ligne.

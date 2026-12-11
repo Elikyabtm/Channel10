@@ -16,6 +16,7 @@ import { getSettings } from '@/lib/profile';
 import { avatarColor, portrait } from './AvatarCard';
 import { Logo } from './Logo';
 import { VMenu } from './MainMenu';
+import { TouchControls, RotateHint, useTouchDevice } from './TouchControls';
 import { OptionsPanel } from './Screens';
 
 type Props =
@@ -30,6 +31,7 @@ export function GameView(props: Props) {
   const [ready, setReady] = useState(false);
   const [hud, setHud] = useState<Hud | null>(null);
   const [paused, setPaused] = useState(false);
+  const touch = useTouchDevice();
   /** solo (en ligne) ou entraînement : la pause fige vraiment la partie */
   const solo = props.mode !== 'online' || !!props.lobby?.solo;
   const [showOpts, setShowOpts] = useState(false);
@@ -156,7 +158,7 @@ export function GameView(props: Props) {
   const epTitle = isOnline || props.previewZone !== undefined ? EPISODES.find((e) => e.number === ctrl.episode.number)?.title : 'Entraînement';
 
   return (
-    <div className="game-root">
+    <div className={`game-root${touch ? ' touch' : ''}`}>
       <div className="game-canvas" ref={host} aria-label="Zone de jeu" />
       {glitch > 0 && <div key={glitch} className="glitch" aria-hidden />}
       {!ready && (
@@ -200,11 +202,14 @@ export function GameView(props: Props) {
           {hud.st.phase === 'transition' && <div className="banner">Zone suivante…</div>}
           {hud.st.phase === 'playing' && hud.me?.status === 'down' && <div className="banner" style={{ fontSize: 28 }}>À terre ! Un coéquipier peut vous relever (F) · {Math.ceil(hud.me.statusTimer / 60)} s</div>}
           {hud.st.phase === 'playing' && hud.me?.status === 'dead' && <div className="banner" style={{ fontSize: 28 }}>Retour au checkpoint dans {Math.ceil(hud.me.statusTimer / 60)} s…</div>}
-          {hud.prompt && <div className="prompt" dangerouslySetInnerHTML={{ __html: hud.prompt }} />}
-          {settings.showHints && hud.hint && <div className="hint">{hud.hint}</div>}
+          {hud.prompt && <div className="prompt" dangerouslySetInnerHTML={{ __html: touch ? touchText(hud.prompt) : hud.prompt }} />}
+          {settings.showHints && hud.hint && <div className="hint">{touch ? touchText(hud.hint) : hud.hint}</div>}
           {isOnline && <div className={`netbadge${net.status !== 'connected' || net.ping > 200 ? ' bad' : ''}`}>{net.status === 'reconnecting' ? 'Reconnexion…' : `${net.ping} ms`}</div>}
         </div>
       )}
+
+      {ready && touch && !paused && !result && !offlineDone && <TouchControls />}
+      {touch && <RotateHint />}
 
       {paused && !result && !offlineDone && (
         <div className="overlay" role="dialog" aria-label="Pause">
@@ -382,6 +387,17 @@ function HackOverlay({ ctrl, solo }: { ctrl: GameController; solo: boolean }) {
 }
 
 const K = (k: string) => `<span class="kbd">${k}</span>`;
+
+/** Commandes tactiles : remplace les touches de déplacement du clavier (E et F ont leur bouton du même nom). */
+function touchText(t: string): string {
+  return t
+    .replace(/Q\s*\/\s*D,\s*A\/D ou ←\/→ : bouger · Espace \/ Z \/ W \/ ↑ : sauter/, 'Stick : bouger · bouton Saut : sauter')
+    .replace(/Q \/ D ou ← \/ → pour bouger · Espace pour sauter/, 'Stick pour bouger · bouton Saut pour sauter')
+    .replace(/\(Z \/ W \/ ↑\)/g, '(stick vers le haut)')
+    .replace(/Z \/ W \/ ↑ :/g, 'Stick vers le haut :')
+    .replace(`${K('S')} / ${K('↓')}`, 'Stick vers le bas :')
+    .replace(/\(S \/ ↓\)/g, '(stick vers le bas)');
+}
 
 /** Action contextuelle (indication seulement : c'est le serveur qui décide). */
 function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {

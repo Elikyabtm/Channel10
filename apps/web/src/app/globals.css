@@ -115,7 +115,7 @@ button { font-family: inherit; }
 .input:focus { border-color: var(--lilac); outline: none; box-shadow: 0 0 0 3px rgba(167,139,250,.25); }
 .input.code { font-family: var(--mono); letter-spacing: 6px; text-transform: uppercase; width: 220px; text-align: center; font-size: 18px; }
 .error { color: var(--danger); min-height: 22px; margin: 6px 0 0; font-weight: 500; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; text-align: left; }
+.panel { box-sizing: border-box; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; text-align: left; }
 .chip { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
 
 /* ---------------------------------------------------------------- bannière (accueil) */
@@ -378,6 +378,8 @@ button { font-family: inherit; }
 .card { transform: none; border-width: 2px; border-radius: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, var(--surface)), var(--surface)); }
 .card .portrait, .card .who, .card .state { transform: none; }
 .panel .row { flex-wrap: nowrap; }
+.panel { grid-template-columns: minmax(0, 1fr); }
+.panel .input { box-sizing: border-box; width: 100%; min-width: 0; }
 .panel .input.code { flex: 1; width: auto; min-width: 0; }
 @media (max-width: 600px) {
   .topbar { flex-wrap: wrap; row-gap: 4px; padding-top: 10px; padding-bottom: 6px; }
@@ -415,3 +417,73 @@ button { font-family: inherit; }
 .stars-big .off .ico { fill: currentColor; }
 .hack-seq .ico { width: .9em; height: .9em; vertical-align: 0; }
 .alert-label, .loot-chip, .warmth-label { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---------- Téléphone / tablette : commandes tactiles et HUD compact ---------- */
+.game-root.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch-controls { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+.tc-stick, .tc-btn { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.tc-stick {
+  position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+  width: clamp(120px, 22vh + 40px, 170px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.08), rgba(15,8,28,.55)); border: 2px solid rgba(239,230,255,.35);
+  display: grid; place-items: center; opacity: .8; transition: opacity .15s;
+}
+.tc-stick.on { opacity: 1; border-color: var(--violet-2); }
+.tc-knob { width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(239,230,255,.85); box-shadow: 0 4px 14px rgba(0,0,0,.5); pointer-events: none; }
+.tc-stick:not(.on) .tc-knob { transition: transform .12s; }
+.tc-arrow { position: absolute; width: 0; height: 0; border: 7px solid transparent; opacity: .6; pointer-events: none; }
+.tc-arrow.up { top: 8px; border-bottom-color: #efe6ff; }
+.tc-arrow.down { bottom: 8px; border-top-color: #efe6ff; }
+.tc-arrow.left { left: 8px; border-right-color: #efe6ff; }
+.tc-arrow.right { right: 8px; border-left-color: #efe6ff; }
+.tc-buttons {
+  position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 12px; align-items: end;
+}
+.tc-btn {
+  width: clamp(58px, 11vh + 20px, 76px); aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(239,230,255,.4);
+  background: rgba(15,8,28,.6); color: #efe6ff; font: inherit; display: grid; place-content: center; gap: 0; opacity: .85;
+}
+.tc-btn b { font-size: 22px; line-height: 1; }
+.tc-btn small { font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; opacity: .85; }
+.tc-btn.on { background: var(--violet-2); border-color: #fff; opacity: 1; transform: scale(.95); }
+.tc-btn.jump { grid-column: 2; grid-row: 1 / span 2; width: clamp(76px, 15vh + 26px, 100px); align-self: center; }
+.tc-btn.help { grid-column: 1; grid-row: 1; }
+.tc-btn.act { grid-column: 1; grid-row: 2; }
+.rotate-hint { display: none; }
+@media (orientation: portrait) {
+  .game-root.touch .rotate-hint {
+    display: grid; place-content: center; justify-items: center; gap: 14px; position: absolute; inset: 0; z-index: 40;
+    background: rgba(8,5,14,.94); color: #efe6ff; text-align: center; padding: 24px; font-size: 18px;
+  }
+  .rotate-hint svg { animation: rotate-phone 2.4s ease-in-out infinite; }
+}
+@keyframes rotate-phone { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-hint svg { animation: none; } }
+
+/* HUD compact sur petits écrans en paysage */
+@media (max-height: 520px) {
+  .hud-me { top: 8px; left: 8px; gap: 6px; padding: 3px 10px 3px 3px; }
+  .avatar-bubble { width: 38px; height: 38px; border-width: 2px; }
+  .heart { width: 15px; height: 14px; }
+  .warmth { width: 90px; height: 7px; }
+  .hud-right { top: 8px; right: 8px; gap: 6px; }
+  .chip { padding: 3px 9px; font-size: 12px; }
+  .hud-right > .chip:not(.hud-btn) { display: none; }
+  .mates { top: 56px; left: 8px; }
+  .mate { font-size: 11px; }
+  .mate .avatar-bubble { width: 24px; height: 24px; }
+  .alert-gauge { top: 44px; right: 8px; width: 170px; padding: 4px 8px 6px; }
+  .prompt { bottom: auto; top: 54px; font-size: 13px; padding: 5px 10px; max-width: 60vw; text-align: center; }
+  .hint { bottom: 8px; max-width: 46vw; font-size: 12px; padding: 5px 10px; }
+  .kbd { min-width: 20px; padding: 0 5px; font-size: 12px; }
+  .banner { font-size: 22px !important; }
+  .zone-card { top: 14%; }
+  .zone-card .z2 { font-size: 30px; }
+  .zone-card .z3 { font-size: 13px; max-width: 60vw; }
+  .hack { top: 50%; padding: 8px 14px 10px; }
+  .hack-seq { gap: 5px; margin: 6px 0; }
+  .hack-seq span { width: 32px; height: 32px; font-size: 20px; }
+  .hack-help { font-size: 11px; }
+  .netbadge { display: none; }
+}

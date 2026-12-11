@@ -48,6 +48,25 @@ function padBits(): { bits: number; start: boolean } {
   return { bits, start };
 }
 
+/**
+ * Commandes tactiles (components/TouchControls.tsx) : chaque contrôle déclare les boutons qu'il tient.
+ * Un appui bref est mémorisé jusqu'au prochain échantillonnage, comme au clavier.
+ */
+const touchHeld = new Map<string, number>();
+let touchLatched = 0;
+export function setTouch(id: string, bits: number) {
+  const before = touchHeld.get(id) ?? 0;
+  touchLatched |= bits & ~before;
+  if (bits) touchHeld.set(id, bits); else touchHeld.delete(id);
+}
+function touchBits(): number {
+  let b = touchLatched;
+  touchLatched = 0;
+  for (const v of touchHeld.values()) b |= v;
+  return b;
+}
+export function clearTouch() { touchHeld.clear(); touchLatched = 0; }
+
 export class Keyboard {
   private down = new Map<string, number>();
   /** Appuis brefs mémorisés jusqu'au prochain échantillonnage (pas de saut « raté » entre deux pas). */
@@ -85,12 +104,12 @@ export class Keyboard {
     window.removeEventListener('keyup', this.ku);
     window.removeEventListener('blur', this.blur);
   }
-  clear() { this.down.clear(); this.latched = 0; }
+  clear() { this.down.clear(); this.latched = 0; clearTouch(); }
   bits(): number {
     if (!this.enabled) return 0;
     let b = this.latched;
     this.latched = 0;
     for (const v of this.down.values()) b |= v;
-    return b | padBits().bits;
+    return b | padBits().bits | touchBits();
   }
 }
