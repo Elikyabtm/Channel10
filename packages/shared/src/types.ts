@@ -75,7 +75,10 @@ export type EntityDef =
   /** Cachette (derrière un bureau, une palette) : accroupi immobile = invisible. */
   | { kind: 'hide'; id: string; x: number; y: number; w: number }
   /** Objet de l'intrigue sur son socle (fragment de télécommande) : E le prend et déclenche l'alarme. */
-  | { kind: 'relic'; id: string; x: number; y: number };
+  | { kind: 'relic'; id: string; x: number; y: number }
+  /* ---- Épisode 3 ---- */
+  /** Pince coupe-boulons : E coupe la chaîne de toute l'équipe (interrupteur CHAIN_CUT). */
+  | { kind: 'cutter'; id: string; x: number; y: number };
 
 export type LootType = 'bag' | 'gold' | 'cash';
 export type HackMode = 'arrows' | 'memory' | 'mirror';
@@ -115,10 +118,12 @@ export interface ZoneDef {
   alertDecay?: number;
   /** Habillage de la poursuite : front de glace (défaut) ou police. */
   chaseSkin?: 'ice' | 'police';
+  /** Épisode 3 : l'équipe est enchaînée (voisins de slot ; le boulet en solo). Longueur par défaut CHAIN.length. */
+  chain?: { length?: number };
 }
 
 /** Identifiants des systèmes de jeu propres à un épisode (voir systems/registry.ts). */
-export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents' | 'relic';
+export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents' | 'relic' | 'chain';
 
 export interface EpisodeDef {
   number: number;
@@ -178,7 +183,7 @@ export interface PlayerState extends MoveState {
 
 export type PlayerAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'carry' | 'lever' | 'down' | 'cheer' | 'hurt' | 'hack' | 'crouch';
 
-export interface CrateState { id: string; x: number; y: number; vx: number; vy: number; carriedBy: string | null; homeX: number; homeY: number }
+export interface CrateState { id: string; x: number; y: number; vx: number; vy: number; carriedBy: string | null; homeX: number; homeY: number; onGround?: boolean }
 export interface EnemyState {
   id: string; type: EnemyType; x: number; y: number; w: number; h: number; vx: number; vy: number;
   dir: 1 | -1; minX: number; maxX: number; alive: boolean; anim: 'walk' | 'attack' | 'die' | 'idle'; timer: number; stompable: boolean; speed: number;
@@ -192,7 +197,9 @@ export interface GameEvent {
   t: 'jump' | 'land' | 'hurt' | 'down' | 'dead' | 'revive' | 'respawn' | 'lever' | 'plate' | 'gate' | 'checkpoint'
     | 'stomp' | 'crack' | 'break' | 'pickup' | 'drop' | 'lit' | 'boost' | 'zone' | 'wipe' | 'victory' | 'chase' | 'freeze'
     // épisode 2
-    | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark' | 'relic';
+    | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark' | 'relic'
+    // épisode 3
+    | 'cut' | 'catch';
   p?: string; // joueur
   e?: string; // entité
   x?: number; y?: number;

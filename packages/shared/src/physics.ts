@@ -31,6 +31,8 @@ export interface MoveOpts {
   jumpFactor?: number;
   w?: number;
   h?: number;
+  /** Haut ne fait pas sauter (pendu à la chaîne : Haut sert à y grimper). */
+  noUpJump?: boolean;
 }
 
 export interface MoveResult { jumped: boolean; landed: boolean; groundRef: string | null; bumpedHead: boolean }
@@ -53,7 +55,7 @@ export function stepPlayerMovement(s: MoveState, bits: number, col: Collider, op
   const body0 = { x: s.x + 2, y: s.y, w: w - 4, h: h + 2 };
   const onLadder = col.ladders.some((l) => overlaps(body0, l));
   // Haut (Z/W/↑) sert aussi de saut hors des échelles
-  const jumpish = (b: number) => (b & BTN.jump) !== 0 || ((b & BTN.up) !== 0 && !onLadder);
+  const jumpish = (b: number) => (b & BTN.jump) !== 0 || ((b & BTN.up) !== 0 && !onLadder && !opts.noUpJump);
   const jump = jumpish(bits);
   const jumpPressed = jump && !jumpish(s.prevBits);
   const res: MoveResult = { jumped: false, landed: false, groundRef: null, bumpedHead: false };
@@ -218,6 +220,19 @@ export function stepBody(b: Body, solids: Rect[], platforms: Rect[] = [], fricti
     }
   }
   return { hitWall };
+}
+
+/** Tente de déplacer un rectangle verticalement de dy sans pénétrer les solides. */
+export function sweepY(r: Rect, dy: number, solids: Rect[]): number {
+  const test = { ...r, y: r.y + dy };
+  let moved = dy;
+  for (const s of solids) {
+    if (s === r || !overlaps(test, s)) continue;
+    if (dy > 0) moved = Math.min(moved, s.y - (r.y + r.h));
+    else moved = Math.max(moved, s.y + s.h - r.y);
+  }
+  if (Math.sign(moved) !== Math.sign(dy)) return 0;
+  return moved;
 }
 
 /** Tente de déplacer un rectangle horizontalement de dx sans pénétrer les solides. */

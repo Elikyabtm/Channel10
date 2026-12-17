@@ -1,4 +1,5 @@
-import type { PlayerState, SystemId } from '../types';
+import type { MoveOpts } from '../physics';
+import type { PlayerAnim, PlayerState, SystemId } from '../types';
 import type { World } from '../world';
 
 /**
@@ -20,6 +21,12 @@ export interface EpisodeSystem {
   freezes?(p: PlayerState): boolean;
   /** Objet porté `kind:id` lâché (mort, E). Renvoie true s'il est géré par ce système. */
   drop?(p: PlayerState, kind: string, id: string): boolean;
+  /** Options de déplacement supplémentaires d'un joueur (ex. pendu à la chaîne : Haut ne saute pas). */
+  moveOpts?(p: PlayerState): Partial<MoveOpts> | undefined;
+  /** Juste après le déplacement de tous les joueurs (contraintes entre corps : chaîne). */
+  afterMove?(): void;
+  /** Animation imposée par le système (ex. pendu à la chaîne), sinon undefined. */
+  anim?(p: PlayerState): PlayerAnim | undefined;
   /** Après la mise à jour des entités communes, à chaque tick de jeu. */
   step?(): void;
   /** État envoyé aux clients (snapshot.sys[id]). */

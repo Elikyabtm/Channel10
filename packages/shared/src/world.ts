@@ -2,7 +2,7 @@ import {
   CRATE_SIZE, DEAD_TICKS, DOWN_TICKS, INTERACT_RANGE, INVUL_TICKS, PHYS, PLAYER_H, PLAYER_MAX_HP, PLAYER_W,
   REVIVE_RANGE, REVIVE_TICKS, SOLO_SWITCH, TICK_RATE, WARMTH, WIPE_RESET_TICKS, playersSwitch, type AvatarId,
 } from './constants';
-import { approach, overlaps, stepBody, stepPlayerMovement, sweepX, type Collider, type SolidRef } from './physics';
+import { approach, overlaps, stepBody, stepPlayerMovement, sweepX, type Collider, type MoveOpts, type SolidRef } from './physics';
 import {
   BTN, type Condition, type CrateState, type EnemyState, type EnemyType, type EntityDef, type EpisodeDef, type GameEvent,
   type GamePhase, type IceState, type PlayerState, type PlayerTuple, type Rect, type Snapshot, type SystemId, type TorchState, type ZoneDef,
@@ -153,6 +153,8 @@ export class World {
   leverTimers = new Map<string, number>();
   /** Dernier retour volontaire au checkpoint (tick), pour éviter les abus. */
   private lastCpReturn = new Map<string, number>();
+  /** Touches reçues au tick courant (systèmes : chaîne). */
+  lastInputs: Record<string, number> = {};
   /** Touches du tick précédent d'un joueur occupé (fronts montants côté système). */
   private busyPrev = new Map<string, number>();
   stats: WorldStats = { ticks: 0, deaths: 0, wipes: 0, stars: 0 };
@@ -316,7 +318,9 @@ export class World {
       const bits = wasBusy ? 0 : raw;
       const col = buildCollider(this.zone, view, p.id);
       col.push = (ref, dx) => this.pushCrate(ref, dx);
-      const res = stepPlayerMovement(p, bits, col, carryOpts(this.zone, p.carrying));
+      let opts: MoveOpts = carryOpts(this.zone, p.carrying);
+      for (const sys of this.systems) { const o = sys.moveOpts?.(p); if (o) opts = { ...opts, ...o }; }
+      const res = stepPlayerMovement(p, bits, col, opts);
       p.groundRef = res.groundRef;
       if (res.groundRef?.startsWith('p:')) riding.set(p.id, res.groundRef.slice(2));
       if (res.jumped) this.events.push({ t: 'jump', p: p.id });
@@ -334,6 +338,8 @@ export class World {
         r.x += sweepX({ x: r.x, y: r.y, w: PLAYER_W, h: PLAYER_H }, dx, solids);
       }
     }
+    this.lastInputs = inputs;
+    for (const s of this.systems) s.afterMove?.();
 
     this.stepCrates();
     this.stepTorches();
@@ -483,7 +489,7 @@ export class World {
       const solids = col.solids.filter((s) => s.ref !== 'crate:' + c.id);
       const body = { x: c.x, y: c.y, w: CRATE_SIZE, h: CRATE_SIZE, vx: c.vx, vy: c.vy, onGround: false };
       stepBody(body, solids, col.platforms.filter((p) => !p.ref?.startsWith('p:')));
-      c.x = body.x; c.y = body.y; c.vx = body.vx; c.vy = body.vy;
+      c.x = body.x; c.y = body.y; c.vx = body.vx; c.vy = body.vy; c.onGround = body.onGround;
       if (this.zone.killZones.some((k) => overlaps(body, k)) || c.y > this.zone.height + 200) {
         c.x = c.homeX; c.y = c.homeY; c.vx = 0; c.vy = 0; // la caisse réapparaît : pas de softlock
       }
@@ -783,6 +789,8 @@ export class World {
       if (p.busy?.startsWith('hack:')) { p.anim = 'hack'; continue; }
       if (p.hidden && !p.busy) { p.anim = 'crouch'; continue; }
       if (p.climbing) { p.anim = 'climb'; continue; }
+      const forced = this.systems.map((s) => s.anim?.(p)).find((a) => a);
+      if (forced) { p.anim = forced; continue; }
       if (p.actionTimer > 0) { p.anim = 'lever'; continue; }
       if (p.carrying?.startsWith('crate:') || p.carrying?.startsWith('loot:')) { p.anim = 'carry'; continue; }
       if (!p.onGround) { p.anim = p.vy < 0 ? 'jump' : 'fall'; continue; }
