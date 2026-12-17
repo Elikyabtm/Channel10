@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BALL_ID, CHAIN, CHAIN_CUT, FLOOR, PLAYER_H, PLAYER_W, ZONE_H, type EpisodeDef, type PlayerState, type World } from '../src/index';
+import { BALL_ID, ChainSystem, CHAIN, CHAIN_CUT, FLOOR, PLAYER_H, PLAYER_W, ZONE_H, type EpisodeDef, type PlayerState, type World } from '../src/index';
 import { ZoneBuilder } from '../src/levels/builder';
 import { B, makeWorld, place, run, cx, feet } from './helpers';
 
@@ -45,7 +45,7 @@ describe('chaîne de forçats (épisode 3)', () => {
     expect(feet(p(1))).toBeGreaterThan(FLOOR + 40);
     expect(feet(p(1))).toBeLessThan(ZONE_H - 10);
     expect(p(1).anim).toBe('climb');
-    const sys = w.system<{ hanging: Set<string> }>('chain')!;
+    const sys = w.system<ChainSystem>('chain')!;
     expect(sys.hanging.has('p1')).toBe(true);
     // Haut : il grimpe le long de la chaîne (sans sauter)
     const y0 = p(1).y;
@@ -57,7 +57,7 @@ describe('chaîne de forçats (épisode 3)', () => {
   it('pendu, le bouton saut fait sauter depuis la chaîne ; le coéquipier qui recule le hisse', () => {
     const { w, p } = makeWorld(2, 0, testEpisode());
     place(p(1), 1060, FLOOR + 140); place(p(0), 960); run(w, 30);
-    expect(w.system<{ hanging: Set<string> }>('chain')!.hanging.has('p1')).toBe(true);
+    expect(w.system<ChainSystem>('chain')!.hanging.has('p1')).toBe(true);
     w.step({ p1: B.jump });
     expect(p(1).vy).toBeLessThan(-300);
     run(w, 60);

@@ -39,6 +39,8 @@ export interface ChainNode {
   bits?: number;
   /** Géométrie qui bloque ce corps. */
   solids: Rect[];
+  /** Immobile pour le solveur (prédiction client : les autres joueurs viennent du serveur). */
+  fixed?: boolean;
 }
 export interface ChainLink { a: string; b: string; len: number }
 
@@ -46,6 +48,8 @@ const cx = (n: ChainNode) => n.x + n.w / 2;
 const cy = (n: ChainNode) => n.y + (n.kind === 'player' ? n.h * 0.55 : n.h / 2);
 
 function weight(n: ChainNode, o: ChainNode, lift: boolean): number {
+  if (n.fixed) return 0;
+  if (o.fixed) return 1;
   if (!n.anchored || lift) return 1;
   if (!o.anchored) return 0;
   if (n.kind === 'ball') return 1;
@@ -88,6 +92,7 @@ export function chainStep(nodes: Map<string, ChainNode>, links: ChainLink[], max
         // trop loin (réapparition) : on recolle le corps libre (ou le boulet) à côté de l'autre
         const m = b.kind === 'ball' || !b.anchored ? b : a.kind === 'ball' || !a.anchored ? a : b;
         const o = m === b ? a : b;
+        if (m.fixed) continue;
         m.x = cx(o) - m.w / 2 + (m === b ? 30 : -30); m.y = o.y + o.h - m.h; m.vx = 0; m.vy = 0;
         continue;
       }

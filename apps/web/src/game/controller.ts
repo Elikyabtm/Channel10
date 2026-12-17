@@ -1,6 +1,6 @@
 'use client';
 import {
-  DT, INPUT_BATCH, INTERP_DELAY_MS, MSG, World, buildCollider, carryOpts, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
+  BALL_ID, CHAIN, CRATE_SIZE, DT, INPUT_BATCH, PHYS, PLAYER_H, PLAYER_W, chainStep, type ChainNode, type ChainSnap, INTERP_DELAY_MS, MSG, World, buildCollider, carryOpts, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
   type AvatarId, type DecodedPlayer, type DynView, type EpisodeDef, type GameEvent, type MoveState, type PlayerAnim, type Snapshot, type ZoneDef,
 } from '@channel10/shared';
 import type { NetSession } from '@/lib/net';
@@ -65,6 +65,9 @@ export class GameController {
   private snaps: { t: number; s: Snapshot; players: DecodedPlayer[] }[] = [];
   private local: (MoveState & { status: string; carrying: string | null }) | null = null;
   private errX = 0; private errY = 0;
+  /** Chaîne (épisode 3) : longueurs des maillons et état « pendu » prédits localement, recalés à chaque instantané. */
+  private chainLens = new Map<string, number>();
+  private chainHang = false;
   private world: World | null = null;
   private offlineState: Snapshot | null = null;
   private unsub: (() => void)[] = [];
@@ -173,7 +176,35 @@ export class GameController {
     const zone = this.zoneDef(s.zone);
     const col = buildCollider(zone, viewFromSnapshot(s, players), this.myId);
     // même ralentissement que le serveur (caisse, sac de butin, lingot…)
-    stepPlayerMovement(st, bits, col, carryOpts(zone, st.carrying));
+    const opts = carryOpts(zone, st.carrying);
+    const chain = s.sys?.chain as ChainSnap | undefined;
+    stepPlayerMovement(st, bits, col, this.chainHang ? { ...opts, noUpJump: true } : opts);
+    if (chain && !chain.cut && chain.l.length) this.predictChain(st, bits, s, players, chain, col.solids);
+  }
+
+  /** Même contrainte que le serveur, mais seul notre personnage bouge : les autres et le boulet sont figés à leur dernière position connue. */
+  private predictChain(st: MoveState, bits: number, s: Snapshot, players: DecodedPlayer[], chain: ChainSnap, solids: ChainNode['solids']) {
+    const mine = chain.l.filter(([a, b]) => a === this.myId || b === this.myId);
+    if (!mine.length) { this.chainHang = false; return; }
+    const nodes = new Map<string, ChainNode>();
+    nodes.set(this.myId, { id: this.myId, kind: 'player', x: st.x, y: st.y, w: PLAYER_W, h: PLAYER_H, vx: st.vx, vy: st.vy, anchored: st.onGround || st.climbing, bits, solids });
+    for (const [a, b] of mine) {
+      const o = a === this.myId ? b : a;
+      if (o.startsWith('crate:')) {
+        const c = s.cr.find((k) => 'crate:' + k[0] === o);
+        if (c) nodes.set(o, { id: o, kind: 'ball', x: c[1], y: c[2], w: CRATE_SIZE, h: CRATE_SIZE, vx: 0, vy: 0, anchored: true, solids: [], fixed: true });
+      } else {
+        const p = players.find((k) => k.id === o);
+        if (p) nodes.set(o, { id: o, kind: 'player', x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H, vx: 0, vy: 0, anchored: p.onGround || p.climbing, solids: [], fixed: true });
+      }
+    }
+    const links = mine.map(([a, b, len]) => ({ a, b, len: this.chainLens.get(a + '|' + b) ?? len }));
+    const { hanging } = chainStep(nodes, links, CHAIN.length);
+    for (const l of links) this.chainLens.set(l.a + '|' + l.b, l.len);
+    const n = nodes.get(this.myId)!;
+    st.x = n.x; st.y = n.y; st.vx = n.vx; st.vy = n.vy;
+    this.chainHang = hanging.has(this.myId);
+    if (this.chainHang) st.coyote = PHYS.coyoteTicks;
   }
 
   private onSnapshot(s: Snapshot) {
@@ -191,6 +222,9 @@ export class GameController {
     this.localBusy = me.busy;
     const before = this.local ? { x: this.local.x, y: this.local.y } : null;
     this.pending = this.pending.filter((p) => p.seq > me.lastSeq);
+    const chain = s.sys?.chain as ChainSnap | undefined;
+    this.chainLens.clear();
+    this.chainHang = !!chain?.h.includes(this.myId);
     const st = {
       x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, onGround: me.onGround, coyote: me.coyote,
       jumpBuffer: me.jumpBuffer, climbing: me.climbing, prevBits: me.prevBits, noCut: me.noCut, status: me.status, carrying: me.carrying,

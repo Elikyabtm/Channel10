@@ -4,7 +4,7 @@ import {
   SOLO_SWITCH,
   ALERT, CRATE_SIZE, EPISODES, INTERACT_RANGE, LOOT_CARRY, MSG, PLAYER_H, PLAYER_W, REVIVE_RANGE, alertTier, entitiesOf, hackTimeLimit, lootType,
   type AvatarId, type LobbyState, type ResultMessage, type ZoneDef,
-  PLAYER_MAX_HP,
+  PLAYER_MAX_HP, BALL_ID, CHAIN_CUT,
 } from '@channel10/shared';
 import { sfx } from '@/lib/audio';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Coins, EyeOff, Gem, HelpCircle, Maximize, Menu, Minimize, Siren, Snowflake, Star, Users, ico } from './Icons';
@@ -412,6 +412,7 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
     const br = entitiesOf(z, 'brazier').find((b) => !st.switches.has(b.id) && near(b.x, b.y - 40, 90));
     return br ? `${K('E')} allumer le brasero` : `${K('E')} poser la torche`;
   }
+  if (me.carrying === 'crate:' + BALL_ID) return `${K('E')} poser le boulet`;
   if (me.carrying?.startsWith('crate:')) return `${K('E')} poser la caisse`;
   // épisode 2 : infiltration
   if (me.busy) return null; // piratage (fenêtre dédiée) ou conduit
@@ -424,6 +425,8 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   if (term) return `${K('E')} pirater le terminal${term.mode === 'memory' ? ' (mémoire)' : term.mode === 'mirror' ? ' (code inversé)' : ''}`;
   const relic = entitiesOf(z, 'relic').find((r) => !st.switches.has(r.id) && near(r.x, r.y - 40, 70));
   if (relic) return `${K('E')} prendre le fragment de télécommande${z.episode === 2 ? " · l'alarme va sonner !" : ''}`;
+  const cutter = !st.switches.has(CHAIN_CUT) && entitiesOf(z, 'cutter').find((k) => near(k.x, k.y - 40, 80));
+  if (cutter) return `${K('E')} couper la chaîne · vous serez libres`;
   const panel = entitiesOf(z, 'panel').find((pn) => !st.switches.has(pn.group) && !st.switches.has(pn.id) && near(pn.x, pn.y - 40, 64));
   if (panel) return `${K('E')} activer le panneau · tous en même temps !`;
   const lootIt = (st.sys.loot as { it: [string, number, number, string, number][] } | undefined)?.it
@@ -438,7 +441,7 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   const torch = st.torches.find((t) => !t.holder && near(t.x, t.y - 30, 80));
   if (torch) return `${K('E')} prendre la torche`;
   const crate = st.crates.find((c) => !c.carriedBy && near(c.x + CRATE_SIZE / 2, c.y + CRATE_SIZE / 2, INTERACT_RANGE + 10));
-  if (crate) return `${K('E')} porter la caisse`;
+  if (crate) return crate.id === BALL_ID ? `${K('E')} porter le boulet · plus lent` : `${K('E')} porter la caisse`;
   const ex = z.exit;
   if (cx > ex.x - 20 && cx < ex.x + ex.w + 20 && cy > ex.y) {
     const waiting = st.players.filter((p) => p.status !== 'away' && !(p.x + PLAYER_W > ex.x && p.x < ex.x + ex.w)).length;

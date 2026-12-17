@@ -1,8 +1,8 @@
 'use client';
 import * as Phaser from 'phaser';
 import {
-  CAMERA_HALF_ANGLE, CRATE_SIZE, DRONE_LIGHT, ENEMY_STATS, GUARD_SIGHT, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, alertTier, entitiesOf, evalCondition, laserActive,
-  type EntityDef, type GameEvent, type Rect, type ZoneDef,
+  BALL_ID, CHAIN_CUT, CAMERA_HALF_ANGLE, CRATE_SIZE, DRONE_LIGHT, ENEMY_STATS, GUARD_SIGHT, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, alertTier, entitiesOf, evalCondition, laserActive,
+  type ChainSnap, type EntityDef, type GameEvent, type Rect, type ZoneDef,
 } from '@channel10/shared';
 import type { GameController, RPlayer, RState } from './controller';
 import { createAnimations, createProceduralTextures, queueAssets, skinEntry, skinOwner, type Manifest } from './textures';
@@ -87,6 +87,9 @@ export class PlayScene extends Phaser.Scene {
   vents = new Map<string, Phaser.GameObjects.Image>();
   /** Fragment de télécommande sur son socle (dessiné en code : aucun visuel fourni). */
   relics = new Map<string, Phaser.GameObjects.Container>();
+  cutters = new Map<string, Phaser.GameObjects.Container>();
+  /** Chaîne de forçats (épisode 3), redessinée à chaque image. */
+  private chainG: Phaser.GameObjects.Graphics | null = null;
   marks = new Map<string, Phaser.GameObjects.Text>();
   cones: Phaser.GameObjects.Graphics | null = null;
   police: Phaser.GameObjects.Container | null = null;
@@ -164,7 +167,7 @@ export class PlayScene extends Phaser.Scene {
     for (const o of this.zoneObjects) o.destroy();
     this.zoneObjects = [];
     for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes,
-      this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks, this.relics] as Map<string, unknown>[]) m.clear();
+      this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks, this.relics, this.cutters] as Map<string, unknown>[]) m.clear();
     this.cones = null; this.police = null; this.occluders = []; this.belts = [];
     this.exitSprite = null; this.chaseWall = null; this.chaseBody = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
   }
@@ -175,6 +178,7 @@ export class PlayScene extends Phaser.Scene {
     this.leverBars = this.own(this.add.graphics().setDepth(30));
     this.builtZone = index;
     const z = this.zone = this.ctrl.zoneDef(index);
+    this.chainG = z.chain ? this.own(this.add.graphics().setDepth(18)) : null;
     const cam = this.cameras.main;
     cam.setBounds(0, 0, z.width, z.height);
     cam.setBackgroundColor(z.dark ? '#0b0912' : '#1b2440');
@@ -542,6 +546,17 @@ export class PlayScene extends Phaser.Scene {
       this.tweens.add({ targets: c, y: r.y - 106, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       this.relics.set(r.id, c);
     }
+    for (const k of entitiesOf(z, 'cutter')) {
+      // pince coupe-boulons sur un établi (épisode 3)
+      const bench = this.own(this.add.graphics().setDepth(5));
+      bench.fillStyle(0x5a3b22, 1).fillRect(k.x - 50, k.y - 46, 100, 12);
+      bench.fillStyle(0x3d2615, 1).fillRect(k.x - 44, k.y - 34, 10, 34).fillRect(k.x + 34, k.y - 34, 10, 34);
+      const glow = this.add.image(0, 0, 'glow').setScale(0.45).setBlendMode(Phaser.BlendModes.ADD);
+      const img = this.add.image(0, 0, 'cutter');
+      const c = this.own(this.add.container(k.x, k.y - 74, [glow, img]).setDepth(6));
+      this.tweens.add({ targets: c, y: k.y - 80, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.cutters.set(k.id, c);
+    }
   }
 
   /* ------------------------------ mise à jour ------------------------------ */
@@ -557,6 +572,7 @@ export class PlayScene extends Phaser.Scene {
     for (const [id, img] of this.plates) img.setTexture(this.prop(st.switches.has(id) ? 'plateOn' : 'plateOff'));
     for (const [id, img] of this.levers) img.setTexture(this.prop(st.switches.has(id) ? 'leverOn' : 'leverOff'));
     for (const [id, c] of this.relics) c.setVisible(!st.switches.has(id));
+    for (const c of this.cutters.values()) c.setVisible(!st.switches.has(CHAIN_CUT));
     // leviers temporisés : jauge qui se vide au-dessus du levier
     this.leverBars.clear();
     for (const [id, left, total] of st.timers) {
@@ -619,6 +635,7 @@ export class PlayScene extends Phaser.Scene {
     this.syncHeist(st);
     this.syncEnemies(st);
     this.syncPlayers(st);
+    this.drawChain(st);
     this.drawCones(st);
     this.syncChase(st);
     this.syncCamera(st);
@@ -631,7 +648,7 @@ export class PlayScene extends Phaser.Scene {
       seen.add(c.id);
       let img = this.crates.get(c.id);
       if (!img) {
-        img = this.own(this.add.image(0, 0, this.prop('crate')).setOrigin(0, 0).setDepth(8));
+        img = this.own(this.add.image(0, 0, c.id === BALL_ID ? 'ball' : this.prop('crate')).setOrigin(0, 0).setDepth(8));
         img.setDisplaySize(CRATE_SIZE + 6, CRATE_SIZE + 6);
         this.crates.set(c.id, img);
       }
@@ -854,6 +871,45 @@ export class PlayScene extends Phaser.Scene {
     return v;
   }
 
+  /** Chaîne de forçats : maillons entre les chevilles (et l'anneau du boulet), qui pendent quand elle est lâche. */
+  private drawChain(st: RState) {
+    const g = this.chainG;
+    if (!g) return;
+    g.clear();
+    const snap = st.sys.chain as ChainSnap | undefined;
+    if (!snap || snap.cut) return;
+    const point = (id: string): { x: number; y: number } | null => {
+      if (id.startsWith('crate:')) {
+        const c = st.crates.find((k) => 'crate:' + k.id === id);
+        return c ? { x: c.x + CRATE_SIZE / 2, y: c.y + 8 } : null;
+      }
+      const p = st.players.find((k) => k.id === id);
+      return p && p.status !== 'dead' && p.status !== 'away' ? { x: p.x + PLAYER_W / 2, y: p.y + PLAYER_H - 10 } : null;
+    };
+    for (const [a, b, len] of snap.l) {
+      const p0 = point(a), p1 = point(b);
+      if (!p0 || !p1) continue;
+      const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const sag = Math.max(0, len - d) * 0.55 + 3;
+      const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2 + sag;
+      const n = Math.max(6, Math.round((d + sag) / 9));
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, u = 1 - t;
+        pts.push({ x: u * u * p0.x + 2 * u * t * mx + t * t * p1.x, y: u * u * p0.y + 2 * u * t * my + t * t * p1.y });
+      }
+      g.lineStyle(6, 0x1c1d22, 1);
+      g.strokePoints(pts, false);
+      // maillons : un trait clair sur deux
+      g.lineStyle(3, 0x9aa0ad, 1);
+      for (let i = 0; i < pts.length - 1; i += 2) g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+      g.lineStyle(2, 0x5d626e, 1);
+      for (let i = 1; i < pts.length - 1; i += 2) g.lineBetween(pts[i].x, pts[i].y - 1.5, pts[i + 1].x, pts[i + 1].y - 1.5);
+      // anneaux aux chevilles
+      g.lineStyle(3, 0x2a2d35, 1).strokeCircle(p0.x, p0.y, 5).strokeCircle(p1.x, p1.y, 5);
+    }
+  }
+
   private syncPlayers(st: RState) {
     const seen = new Set<string>();
     for (const p of st.players) {
@@ -1042,6 +1098,9 @@ export class PlayScene extends Phaser.Scene {
         if (this.art === 'ep01') { sfx.chase(); shake(700, 0.01); this.flash(260, 140, 220, 255); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… le Roi de glace s\'éveille !', '#9fe4ff'); }
         else { sfx.alarm(); shake(600, 0.008); this.flash(260, 255, 30, 30); this.floatText(e.x ?? px, (e.y ?? py) - 140, 'Fragment récupéré… ALARME !', '#ff4040'); }
         break;
+      // épisode 3
+      case 'cut': sfx.hacked(); shake(250, 0.006); this.floatText(e.x ?? px, (e.y ?? py) - 120, 'Chaîne coupée ! Vous êtes libres', '#ffe27a'); break;
+      case 'catch': sfx.land(); shake(160, 0.005); if (isMe) this.floatText(px, py - 120, 'Retenu !', '#c9d3ff'); break;
       case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;
       case 'panel': sfx.lever(); break;
       case 'sync': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Panneaux synchronisés !', '#6dff9b'); break;

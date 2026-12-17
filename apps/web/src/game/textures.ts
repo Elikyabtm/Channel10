@@ -125,6 +125,28 @@ export function createProceduralTextures(scene: Phaser.Scene) {
     g.fillStyle(0xbfe6ff, 1); g.fillTriangle(0, 10, 6, 0, 12, 10); g.lineStyle(1, 0x5a8fc0, 1); g.strokeTriangle(0, 10, 6, 0, 12, 10);
     g.generateTexture('shard', 12, 10); g.destroy();
   }
+  if (!tx.exists('ball')) {
+    // boulet de forçat (épisode 3, en attendant l'image) : sphère de fonte et anneau
+    const size = 72;
+    const c = tx.createCanvas('ball', size, size)!;
+    const ctx = c.getContext();
+    const g = ctx.createRadialGradient(size * 0.38, size * 0.36, 2, size / 2, size / 2, size * 0.46);
+    g.addColorStop(0, '#9aa0ad'); g.addColorStop(0.35, '#4b4f5a'); g.addColorStop(1, '#16171c');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(size / 2, size / 2 + 3, size * 0.44, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0b0b0e'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = '#7d828e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(size / 2, 9, 7, 0, Math.PI * 2); ctx.stroke();
+    c.refresh();
+  }
+  if (!tx.exists('cutter')) {
+    // pince coupe-boulons (épisode 3, en attendant l'image)
+    const w = 90, h = 46;
+    const g = scene.make.graphics({}, false);
+    g.lineStyle(7, 0xc0392b, 1); g.lineBetween(4, 10, 56, 21); g.lineBetween(4, 36, 56, 25);
+    g.lineStyle(3, 0x2b0d0a, 1); g.strokeCircle(58, 23, 6);
+    g.fillStyle(0x9aa3ad, 1); g.fillTriangle(60, 17, 88, 20, 62, 23); g.fillTriangle(60, 29, 88, 26, 62, 23);
+    g.lineStyle(1.5, 0x3b4048, 1); g.strokeTriangle(60, 17, 88, 20, 62, 23); g.strokeTriangle(60, 29, 88, 26, 62, 23);
+    g.generateTexture('cutter', w, h); g.destroy();
+  }
   if (!tx.exists('portcullis')) {
     // herse en fer forgé dessinée en code (aucun asset fourni)
     const w = 64, h = 320;

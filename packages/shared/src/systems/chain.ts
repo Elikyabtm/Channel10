@@ -30,7 +30,7 @@ export class ChainSystem implements EpisodeSystem {
     const z = this.w.zone;
     if (z.chain && this.w.solo && !this.w.crates.some((c) => c.id === BALL_ID)) {
       const s = z.spawns[0];
-      const x = s.x + 60, y = s.y - CRATE_SIZE;
+      const x = Math.max(10, s.x - 90), y = s.y - CRATE_SIZE;
       this.w.crates.push({ id: BALL_ID, x, y, vx: 0, vy: 0, carriedBy: null, homeX: x, homeY: y });
     }
   }
@@ -85,7 +85,8 @@ export class ChainSystem implements EpisodeSystem {
     }
     if (ball) {
       const n = nodes.get('crate:' + BALL_ID)!;
-      ball.x = n.x; ball.y = n.y; ball.vx = n.vx; ball.vy = n.vy;
+      // posé, le boulet ne glisse pas sur son élan : il n'avance que tiré par la chaîne
+      ball.x = n.x; ball.y = n.y; ball.vx = n.anchored ? 0 : n.vx; ball.vy = n.vy;
     }
     this.hanging = hanging;
   }
