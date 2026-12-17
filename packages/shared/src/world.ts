@@ -21,7 +21,17 @@ export interface DynView {
   brokenIce: Set<string>;
   switches: Set<string>;
   players: { id: string; x: number; y: number; status: string }[];
+  /** Épisode 3 : hauteur du plateau gauche de chaque monte-charge. */
+  lifts?: Record<string, number>;
 }
+
+/** Plateaux d'un monte-charge (gauche : ya, droite : son contrepoids). */
+export function liftRects(l: { id: string; ax: number; bx: number; w: number; top: number; bottom: number }, ya: number): SolidRef[] {
+  const yb = l.top + l.bottom - ya;
+  return [{ x: l.ax, y: ya, w: l.w, h: 24, ref: 'lift:' + l.id + ':a' }, { x: l.bx, y: yb, w: l.w, h: 24, ref: 'lift:' + l.id + ':b' }];
+}
+/** Mur de barreaux tant qu'ils ne sont pas arrachés. */
+export const barsRect = (b: { x: number; y: number; h: number }): SolidRef => ({ x: b.x - 15, y: b.y - b.h, w: 30, h: b.h });
 
 export const ICE_H = 34;
 export const BRIDGE_H = 26;
@@ -71,6 +81,9 @@ export function buildCollider(zone: ZoneDef, v: DynView, selfId: string | null):
     if (r.solid) solids.push(r.solid);
     if (r.platform) platforms.push(r.platform);
   }
+  for (const b of entitiesOf(zone, 'bars')) if (!v.switches.has(b.id)) solids.push(barsRect(b));
+  for (const d of entitiesOf(zone, 'dirt')) if (!v.switches.has(d.id)) solids.push({ x: d.x, y: d.y, w: d.w, h: d.h, ref: 'dirt:' + d.id });
+  for (const l of entitiesOf(zone, 'lift')) solids.push(...liftRects(l, v.lifts?.[l.id] ?? l.top));
   for (const c of v.crates) if (!c.carriedBy) solids.push({ x: c.x, y: c.y, w: CRATE_SIZE, h: CRATE_SIZE, ref: 'crate:' + c.id });
   for (const i of entitiesOf(zone, 'fragileIce')) {
     if (!v.brokenIce.has(i.id)) platforms.push({ x: i.x, y: i.y, w: i.w, h: ICE_H, ref: 'ice:' + i.id });
@@ -108,6 +121,8 @@ export const ENEMY_STATS: Record<EnemyType, EnemyStats> = {
   dog: { w: 70, h: 56, speed: 80, stompable: false, hp: 99, chaseMul: 2.3 },
   drone: { w: 96, h: 44, speed: 90, stompable: false, hp: 99, flying: true, harmless: true },
   police: { w: 60, h: 96, speed: 0, stompable: false, hp: 99, leadsChase: true },
+  // épisode 3 : gardien qui contrôle les uniformes (systems/disguise.ts), ni dangereux au contact ni assommable
+  warden: { w: 40, h: 82, speed: 55, stompable: false, hp: 99, harmless: true },
 };
 
 export interface WorldStats { ticks: number; deaths: number; wipes: number; stars: number }
@@ -256,13 +271,15 @@ export class World {
   }
 
   view(): DynView {
-    return {
+    const v: DynView = {
       gates: this.gates,
       crates: this.crates,
       brokenIce: new Set(this.ice.filter((i) => i.broken > 0).map((i) => i.id)),
       switches: this.switches,
       players: [...this.players.values()],
     };
+    for (const s of this.systems) s.augmentView?.(v);
+    return v;
   }
 
   /**

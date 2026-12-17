@@ -1,11 +1,12 @@
 'use client';
 import * as Phaser from 'phaser';
 import {
-  BALL_ID, CHAIN_CUT, CAMERA_HALF_ANGLE, CRATE_SIZE, DRONE_LIGHT, ENEMY_STATS, GUARD_SIGHT, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, alertTier, entitiesOf, evalCondition, laserActive,
+  BALL_ID, CHAIN_CUT, WARDEN, CAMERA_HALF_ANGLE, CRATE_SIZE, DRONE_LIGHT, ENEMY_STATS, GUARD_SIGHT, ICE_H, PLAYER_H, PLAYER_W, SPIKE_H, alertTier, entitiesOf, evalCondition, laserActive,
   type ChainSnap, type EntityDef, type GameEvent, type Rect, type ZoneDef,
 } from '@channel10/shared';
 import type { GameController, RPlayer, RState } from './controller';
 import { createAnimations, createProceduralTextures, queueAssets, skinEntry, skinOwner, type Manifest } from './textures';
+import { EscapeView } from './escapeView';
 import { sfx } from '@/lib/audio';
 import { getSettings } from '@/lib/profile';
 
@@ -90,6 +91,8 @@ export class PlayScene extends Phaser.Scene {
   cutters = new Map<string, Phaser.GameObjects.Container>();
   /** Chaîne de forçats (épisode 3), redessinée à chaque image. */
   private chainG: Phaser.GameObjects.Graphics | null = null;
+  /** Mécaniques de l'épisode 3 (barreaux, monte-charge, terre, uniforme, crochets, eau). */
+  private escape = new EscapeView(this);
   marks = new Map<string, Phaser.GameObjects.Text>();
   cones: Phaser.GameObjects.Graphics | null = null;
   police: Phaser.GameObjects.Container | null = null;
@@ -139,6 +142,7 @@ export class PlayScene extends Phaser.Scene {
   create() {
     createAnimations(this, this.manifest);
     createProceduralTextures(this);
+    EscapeView.textures(this);
     this.prepareTerrainFrames();
     this.camTarget = this.add.zone(0, 0, 2, 2);
     this.cameras.main.setRoundPixels(false);
@@ -168,6 +172,7 @@ export class PlayScene extends Phaser.Scene {
     this.zoneObjects = [];
     for (const m of [this.players, this.enemies, this.crates, this.torches, this.levers, this.plates, this.braziers, this.checkpoints, this.gates, this.bridges, this.ladders, this.ice, this.spikes,
       this.cameraProps, this.lasers, this.terminals, this.panels, this.loot, this.deposits, this.vents, this.marks, this.relics, this.cutters] as Map<string, unknown>[]) m.clear();
+    this.escape.destroyCaps(); this.escape.clear();
     this.cones = null; this.police = null; this.occluders = []; this.belts = [];
     this.exitSprite = null; this.chaseWall = null; this.chaseBody = null; this.chaseFx = null; this.darkness = null; this.lightSpots = [];
   }
@@ -232,7 +237,7 @@ export class PlayScene extends Phaser.Scene {
     }
     if (z.dark) this.darkness = this.own(this.add.renderTexture(0, 0, VIEW_W, VIEW_H).setOrigin(0, 0).setScrollFactor(0).setDepth(42));
     // cônes de vision (caméras, lampes des gardes, faisceaux des drones) : visibles même dans le noir
-    if (this.ctrl.episode.systems?.includes('detection')) this.cones = this.own(this.add.graphics().setDepth(z.dark ? 43 : 15).setBlendMode(Phaser.BlendModes.ADD));
+    if (this.ctrl.episode.systems?.includes('detection') || this.ctrl.episode.systems?.includes('disguise')) this.cones = this.own(this.add.graphics().setDepth(z.dark ? 43 : 15).setBlendMode(Phaser.BlendModes.ADD));
     if (z.chase && z.chaseSkin === 'police') {
       // poursuite policière : nuit percée de gyrophares rouges et bleus qui avancent avec le front
       this.chaseBody = this.own(this.add.rectangle(0, 0, 2400, z.height, 0x07070f, 0.92).setOrigin(1, 0).setDepth(25).setVisible(false));
@@ -466,6 +471,7 @@ export class PlayScene extends Phaser.Scene {
       this.checkpoints.set(c.id, img);
     }
     this.buildHeistEntities(z);
+    this.escape.build(z, (o) => this.own(o));
   }
 
   /** Entités des systèmes de l'épisode 2 (caméras, lasers, terminaux, panneaux, butin, dépôts, conduits). */
@@ -636,6 +642,7 @@ export class PlayScene extends Phaser.Scene {
     this.syncEnemies(st);
     this.syncPlayers(st);
     this.drawChain(st);
+    this.escape.sync(st, this.time.now);
     this.drawCones(st);
     this.syncChase(st);
     this.syncCamera(st);
@@ -648,7 +655,7 @@ export class PlayScene extends Phaser.Scene {
       seen.add(c.id);
       let img = this.crates.get(c.id);
       if (!img) {
-        img = this.own(this.add.image(0, 0, c.id === BALL_ID ? 'ball' : this.prop('crate')).setOrigin(0, 0).setDepth(8));
+        img = this.own(this.add.image(0, 0, c.id === BALL_ID ? 'ball' : EscapeView.crateTexture(c.id) ?? this.prop('crate')).setOrigin(0, 0).setDepth(8));
         img.setDisplaySize(CRATE_SIZE + 6, CRATE_SIZE + 6);
         this.crates.set(c.id, img);
       }
@@ -693,7 +700,8 @@ export class PlayScene extends Phaser.Scene {
       const type = (this.zone.entities.find((x) => x.id === e.id) as Ent<'enemy'> | undefined)?.type ?? 'skeleton';
       const stats = ENEMY_STATS[type];
       let s = this.enemies.get(e.id);
-      const entry = this.manifest.enemies[type];
+      const look = type === 'warden' ? 'guard' : type; // gardien de prison : dessin du vigile en attendant le sien
+      const entry = this.manifest.enemies[look];
       if (!entry) continue; // ex. police : représentée par les gyrophares de la poursuite
       if (!s) {
         s = this.own(this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, entry.footY / entry.frameHeight).setDepth(type === 'ice-king' ? 27 : 18));
@@ -702,7 +710,7 @@ export class PlayScene extends Phaser.Scene {
       }
       s.setPosition(e.x + stats.w / 2, e.y + stats.h);
       s.setFlipX(e.dir < 0);
-      const anim = `${type}-${e.alive ? (e.anim === 'attack' ? 'attack' : e.anim === 'idle' ? 'idle' : 'walk') : 'die'}`;
+      const anim = `${look}-${e.alive ? (e.anim === 'attack' ? 'attack' : e.anim === 'idle' ? 'idle' : 'walk') : 'die'}`;
       if (s.anims.currentAnim?.key !== anim) s.play(anim);
       // ennemis à pose unique (épisode 2) : la marche est suggérée par un balancement en code
       if (entry.anims.walk?.length === 1 && e.alive) {
@@ -842,6 +850,10 @@ export class PlayScene extends Phaser.Scene {
       if (type === 'guard') {
         const range = tier >= 2 ? GUARD_SIGHT.rangeAlert : GUARD_SIGHT.range;
         this.fan(g, ex + e.dir * 10, e.y + 24, e.dir > 0 ? 0.12 : Math.PI - 0.12, GUARD_SIGHT.halfAngle * D, range, see.has(e.id) ? 0xff3030 : 0xfff2a0, see.has(e.id) ? 0.3 : 0.16);
+      } else if (type === 'warden') {
+        // gardien de prison : champ de vision à hauteur d'homme, devant lui (un détenu sans uniforme y est repéré)
+        const y = e.y + stats.h, x0 = ex + e.dir * 10, x1 = ex + e.dir * WARDEN.sight;
+        g.fillStyle(0xfff2a0, 0.14).fillPoints([{ x: x0, y: e.y + 20 }, { x: x1, y: y - WARDEN.height }, { x: x1, y }, { x: x0, y }], true);
       } else if (type === 'drone') {
         const top = e.y + stats.h;
         const l = this.ray(ex - DRONE_LIGHT.halfWidth, top, Math.PI / 2, DRONE_LIGHT.depth);
@@ -1102,6 +1114,23 @@ export class PlayScene extends Phaser.Scene {
         break;
       // épisode 3
       case 'cut': sfx.hacked(); shake(250, 0.006); this.floatText(e.x ?? px, (e.y ?? py) - 120, 'Chaîne coupée ! Vous êtes libres', '#ffe27a'); break;
+      case 'pull': sfx.lever(); shake(120, 0.004); break;
+      case 'tear': sfx.break(); shake(320, 0.009); this.fxShards?.explode(18, e.x ?? px, e.y ?? py); this.floatText(e.x ?? px, (e.y ?? py) - 120, 'Barreaux arrachés !', '#ffe27a'); break;
+      case 'hookon': if (isMe) sfx.pickup(); break;
+      case 'hookoff': if (isMe) sfx.jump(); break;
+      case 'dig': this.fxBurst?.explode(4, e.x ?? px, e.y ?? py); break;
+      case 'dug': sfx.break(); this.fxBurst?.explode(16, e.x ?? px, e.y ?? py); break;
+      case 'rocks':
+        if (e.e?.endsWith(':fall')) { sfx.break(); shake(400, 0.01); this.fxShards?.explode(30, e.x ?? px, e.y ?? py); }
+        else { sfx.crack(); shake(200, 0.004); this.floatText(e.x ?? px, (e.y ?? py) + 40, 'Ça va s\'effondrer !', '#ffb36b'); }
+        break;
+      case 'disguise': sfx.pickup(); if (e.e) this.floatText(e.x ?? px, (e.y ?? py) - 190, 'Déguisé en gardien', '#c9d3ff'); break;
+      case 'caught': sfx.spotted(); shake(500, 0.01); this.floatText(e.x ?? px, (e.y ?? py) - 30, 'Halte ! Retour en cellule', '#ff6060'); break;
+      case 'badge':
+        if (e.e) { sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 150, 'Badge accepté', '#6dff9b'); }
+        else { sfx.error(); if (isMe) this.floatText(px, py - 130, 'Badge de gardien requis', '#ff6060'); }
+        break;
+      case 'drown': if (isMe) { this.flash(250, 40, 120, 200); } this.floatText(e.x ?? px, (e.y ?? py) - 30, 'Glou glou…', '#9fe8ff'); break;
       case 'catch': sfx.land(); shake(160, 0.005); if (isMe) this.floatText(px, py - 120, 'Retenu !', '#c9d3ff'); break;
       case 'hacked': sfx.hacked(); this.floatText(e.x ?? px, (e.y ?? py) - 110, 'Piraté !', '#6dff9b'); break;
       case 'panel': sfx.lever(); break;

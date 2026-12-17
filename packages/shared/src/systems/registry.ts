@@ -2,6 +2,7 @@ import type { SystemId } from '../types';
 import type { World } from '../world';
 import { AlertSystem, DetectionSystem, HackingSystem, LaserSystem, LootSystem, PanelSystem, RelicSystem, VentSystem } from './heist';
 import { ChainSystem } from './chain';
+import { DigSystem, DisguiseSystem, HookSystem, LiftSystem, WaterSystem } from './escape';
 import type { EpisodeSystem, SystemFactory } from './types';
 
 /**
@@ -18,6 +19,11 @@ export const SYSTEMS: Record<SystemId, SystemFactory> = {
   vents: (w) => new VentSystem(w),
   relic: (w) => new RelicSystem(w),
   chain: (w) => new ChainSystem(w),
+  lift: (w) => new LiftSystem(w),
+  dig: (w) => new DigSystem(w),
+  disguise: (w) => new DisguiseSystem(w),
+  water: (w) => new WaterSystem(w),
+  hooks: (w) => new HookSystem(w),
 };
 const ORDER = Object.keys(SYSTEMS) as SystemId[];
 

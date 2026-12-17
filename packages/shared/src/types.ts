@@ -78,12 +78,26 @@ export type EntityDef =
   | { kind: 'relic'; id: string; x: number; y: number }
   /* ---- Épisode 3 ---- */
   /** Pince coupe-boulons : E coupe la chaîne de toute l'équipe (interrupteur CHAIN_CUT). */
-  | { kind: 'cutter'; id: string; x: number; y: number };
+  | { kind: 'cutter'; id: string; x: number; y: number }
+  /** Barreaux scellés (mur de `h` px, pieds en y) : arrachés quand deux enchaînés tirent la chaîne tendue (F maintenu), l'un agrippé à l'anneau en x. */
+  | { kind: 'bars'; id: string; x: number; y: number; h: number }
+  /** Crochet au plafond : enchaîné, on y passe la chaîne (poulie) ; libre, on s'y suspend et on se balance (E). */
+  | { kind: 'hook'; id: string; x: number; y: number }
+  /** Monte-charge à contrepoids : deux plateaux (gauche en ax, droite en bx) reliés ; le côté le plus lourd descend. */
+  | { kind: 'lift'; id: string; ax: number; bx: number; w: number; top: number; bottom: number }
+  /** Bloc de terre : solide tant qu'il n'est pas creusé (E maintenu contre lui). */
+  | { kind: 'dirt'; id: string; x: number; y: number; w: number; h: number }
+  /** Plafond fissuré (de x à x + w) : des pierres tombent sur qui passe dessous, sauf si un étai (caisse « beam… ») le soutient. */
+  | { kind: 'crack'; id: string; x: number; w: number; y: number }
+  /** Uniforme de gardien : E pour le revêtir (un seul joueur à la fois). */
+  | { kind: 'uniform'; id: string; x: number; y: number }
+  /** Lecteur de badge : E, en uniforme, ouvre (interrupteur `id`, `hold` ticks s'il est donné). */
+  | { kind: 'reader'; id: string; x: number; y: number; hold?: number };
 
 export type LootType = 'bag' | 'gold' | 'cash';
 export type HackMode = 'arrows' | 'memory' | 'mirror';
 
-export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king' | 'guard' | 'dog' | 'drone' | 'police';
+export type EnemyType = 'skeleton' | 'ice-wolf' | 'ice-warrior' | 'ice-king' | 'guard' | 'dog' | 'drone' | 'police' | 'warden';
 
 export interface ZoneDef {
   id: string;
@@ -120,10 +134,12 @@ export interface ZoneDef {
   chaseSkin?: 'ice' | 'police';
   /** Épisode 3 : l'équipe est enchaînée (voisins de slot ; le boulet en solo). Longueur par défaut CHAIN.length. */
   chain?: { length?: number };
+  /** Épisode 3 : l'eau monte (y de la surface) dès qu'un joueur dépasse triggerX, jusqu'à minY. */
+  water?: { startY: number; speed: number; triggerX: number; minY: number };
 }
 
 /** Identifiants des systèmes de jeu propres à un épisode (voir systems/registry.ts). */
-export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents' | 'relic' | 'chain';
+export type SystemId = 'alert' | 'detection' | 'lasers' | 'hacking' | 'panels' | 'loot' | 'vents' | 'relic' | 'chain' | 'lift' | 'dig' | 'disguise' | 'water' | 'hooks';
 
 export interface EpisodeDef {
   number: number;
@@ -199,7 +215,7 @@ export interface GameEvent {
     // épisode 2
     | 'spotted' | 'alarm' | 'laser' | 'hack' | 'hackfail' | 'hacked' | 'panel' | 'sync' | 'deposit' | 'vent' | 'bark' | 'relic'
     // épisode 3
-    | 'cut' | 'catch';
+    | 'cut' | 'catch' | 'pull' | 'tear' | 'hookon' | 'hookoff' | 'dig' | 'dug' | 'rocks' | 'disguise' | 'caught' | 'badge' | 'drown';
   p?: string; // joueur
   e?: string; // entité
   x?: number; y?: number;

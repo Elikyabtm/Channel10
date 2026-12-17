@@ -11,4 +11,5 @@ export type { EpisodeSystem } from './systems/types';
 export { SYSTEMS } from './systems/registry';
 export { AlertSystem, DetectionSystem, HackingSystem, LaserSystem, LootSystem, PanelSystem, VentSystem } from './systems/heist';
 export * from './chain';
-export { ChainSystem, CHAIN_CUT, BALL_ID, type ChainSnap } from './systems/chain';
+export { ChainSystem, CHAIN_CUT, BALL_ID, BARS, type ChainSnap } from './systems/chain';
+export { LiftSystem, DigSystem, DisguiseSystem, WaterSystem, HookSystem, LIFT, DIG, WARDEN, WATER, HOOK } from './systems/escape';

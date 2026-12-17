@@ -1,6 +1,6 @@
 # Tests exécutés et limites
 
-Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 7 décembre 2026 (épisode 2 remanié : énigmes de l'épisode 1, drapeaux, héros de base).
+Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Dernière exécution complète : 17 décembre 2026 (épisode 3 refait avec ses propres mécaniques).
 
 ## Résultats
 
@@ -8,9 +8,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes des épisodes 2 et 3, parcours complets des épisodes 1, 2 et 3 | `npm test -w @channel10/shared` | **101 / 101** (dont la chaîne de forçats et le parcours complet de l'épisode 3, solo à 4 joueurs) |
+| Simulation, règles coop et solo, systèmes des épisodes 2 et 3, parcours complets des épisodes 1, 2 et 3 | `npm test -w @channel10/shared` | **112 / 112** (dont la chaîne de forçats, les 11 tests des mécaniques de l'épisode 3 et son parcours complet, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec l'épisode 3) | `npm run test:e2e` | **19 / 19** (le test de l'accueil a été corrigé puis relancé seul : 1 / 1), 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (épisode 3 refait) | `npm run test:e2e` | **20 / 20**, 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (première version de l'épisode 3) | `npm run test:e2e` | **19 / 19** (exécution précédente ; le test de l'accueil a été corrigé puis relancé seul : 1 / 1), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **17 / 17** (exécution précédente, dont téléphone tactile émulé), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
@@ -218,10 +219,13 @@ Ajouts depuis le plan Bella Ciao :
 
 **Chaîne de forçats** (`packages/shared/test/chain.test.ts`, 8 tests) : distance limitée et coéquipier traîné ; rien ne change dans une zone sans chaîne ; un joueur qui tombe dans une fosse reste pendu, grimpe (Haut) et saute depuis la chaîne ; le coéquipier qui recule le hisse ; si tout le monde tombe, c'est la chute ; quatre joueurs en ligne ; solo : boulet traîné, porté (E), qui retient au-dessus du vide ; la pince coupe la chaîne.
 
-**Parcours complet** (`packages/shared/test/ep03-play.test.ts`) : les six zones jouées avec de vraies entrées, en solo, à 2, 3 et 4 joueurs, jusqu'à la victoire, sans alarme. Zones 1 à 3 enchaînés (fossés sautés ensemble, murs à échelle où la chaîne hisse les autres ou le boulet, passerelle roulante, gardien assommé, projecteur, panneaux simultanés, pince), zones 4 à 6 libres (courant, conduits, vanne cyclique, terminal, mirador et fragment, poursuite). Réglages trouvés grâce à ce test : fossé de 160 px, chaîne de 180 px (au-delà, un joueur pendu toucherait le fond mortel), un joueur en l'air au-dessus d'un coéquipier l'entraîne au lieu d'être stoppé net, le boulet posé ne glisse plus sur son élan, et il se porte en gardant presque toute la vitesse et le saut.
+**Mécaniques** (`packages/shared/test/escape.test.ts`, 11 tests) : barreaux arrachés à deux (et pas sans personne à l'anneau), en solo avec le boulet ; monte-charge (la caisse lève le pont, deux joueurs le tiennent, trois l'enfoncent) ; terre creusée avec E maintenu (pas si on lâche trop tôt) ; plafond fissuré qui blesse, sauf avec un étai ; gardien qui renvoie au checkpoint un détenu sans uniforme et laisse passer le faux gardien ; lecteur de badge ; un seul uniforme ; montée des eaux et noyade ; crochet refusé tant qu'on est enchaîné, puis balancement et lâcher vers le haut.
+
+**Parcours complet** (`packages/shared/test/ep03-play.test.ts`) : les six zones jouées avec de vraies entrées, en solo, à 2, 3 et 4 joueurs, jusqu'à la victoire, sans mort aux passages difficiles et sans être repéré. Zones 1 à 3 enchaînés (fossés sautés ensemble, mur à échelle, pilier, barreaux, contrepoids du puits, pince), puis libres (crochets de la nef, terre et étais du tunnel, uniforme et badge, fragment, crochets des égouts sous l'eau qui monte). Réglages trouvés grâce à ce test : position des crochets et des piliers (un balancement porte à environ 180 px au-delà du crochet), plateau du contrepoids contre le mur du fond (au milieu du chemin, les joueurs enchaînés y tombaient), poids d'une caisse à 2, et un bug corrigé : on ne pouvait pas lâcher un crochet avec Saut.
 
 **Navigateurs réels** :
 - aperçu `?dev=1&ep=3` : boulet enchaîné, traîné en courant, repris avec E (« poser le boulet ») ;
+- aperçu `?dev=1&ep=3&zone=N` : terre creusée avec E maintenu (invite « maintenir pour creuser »), uniforme enfilé puis passage devant le gardien, eau qui monte dans les égouts, monte-charge du puits ; captures `ep03-tunnel.png`, `ep03-vestiaire.png`, `ep03-egouts.png`, `ep03-puits.png` ;
 - 2 clients : l'hôte choisit The Escape dans le salon ; le joueur qui court entraîne l'autre, la distance reste limitée par la chaîne chez les deux clients.
 
 ## Limites connues
@@ -249,7 +253,7 @@ Ajouts depuis le plan Bella Ciao :
   - Pas d'image fournie pour le terminal, le dépôt, les sols ni la police : remplacements décrits dans `documentation/ASSETS_EP02.md`.
   - Les nouveautés (épisode 2, choix d'épisode, `/health` avec `"episodes"`) ne sont pas encore déployées : il faut redéployer Railway puis Vercel.
 - **Épisode 3.**
-  - Parcours complet prouvé dans la simulation seulement ; dans le navigateur, seuls la chaîne, le boulet et l'entraînement d'un coéquipier sont testés. Pas encore joué par des humains : la longueur de la chaîne, la force d'entraînement et les fossés restent à régler.
-  - En ligne, chaque écran prévoit son propre joueur ; les autres et le boulet sont figés à leur dernière position connue. Quand la chaîne est tendue, de petits à-coups sont possibles (testé seulement en local, sans vraie latence).
-  - Images provisoires : décors, ennemis et tenues de l'épisode 2 ; boulet, pince et chaîne dessinés par le jeu. Brief des vraies images : `documentation/HANDOFF_GEMINI.md`, § 8.
+  - Parcours complet prouvé dans la simulation seulement. Dans le navigateur sont testés : la chaîne, le boulet, l'entraînement d'un coéquipier, creuser, l'uniforme, l'eau et l'affichage du monte-charge ; pas les barreaux ni les crochets à la main. Pas encore joué par des humains : longueur de la chaîne, portée des crochets, vitesse de l'eau et durée des barreaux restent à régler.
+  - En ligne, chaque écran prévoit son propre joueur (chaîne et crochet compris) ; les autres et le boulet sont figés à leur dernière position connue. De petits à-coups sont possibles quand la chaîne est tendue (testé seulement en local, sans vraie latence).
+  - Images provisoires : décors et gardien de l'épisode 2 ; boulet, pince, chaîne, barreaux, monte-charge, terre, étais, uniforme, lecteur, crochets et eau dessinés par le jeu. Liste des vraies images : `documentation/IMAGES_EP03.md`.
   - Pas encore déployé : il faut redéployer Railway puis Vercel.

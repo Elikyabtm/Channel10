@@ -1,6 +1,6 @@
 import { CHAIN, chainStep, type ChainLink, type ChainNode } from '../chain';
 import { CRATE_SIZE, INTERACT_RANGE, PHYS, PLAYER_H, PLAYER_W } from '../constants';
-import type { PlayerAnim, PlayerState } from '../types';
+import { BTN, type PlayerAnim, type PlayerState } from '../types';
 import { buildCollider, entitiesOf, type World } from '../world';
 import type { EpisodeSystem } from './types';
 
@@ -9,8 +9,11 @@ export const CHAIN_CUT = '$chainCut';
 /** Identifiant de la caisse « boulet » ajoutée en solo dans les zones enchaînées. */
 export const BALL_ID = 'ball';
 
-/** Snapshot : maillons [a, b, longueur], joueurs pendus, chaîne coupée. */
-export interface ChainSnap { l: [string, string, number][]; h: string[]; cut: 0 | 1 }
+/** Snapshot : maillons [a, b, longueur], joueurs pendus, chaîne coupée, barreaux en cours d'arrachage [id, %]. */
+export interface ChainSnap { l: [string, string, number][]; h: string[]; cut: 0 | 1; b?: [string, number][] }
+
+/** Barreaux : ticks de traction nécessaires, portée de l'anneau. */
+export const BARS = { pull: 90, grip: 55, wedge: 75 };
 
 /**
  * Épisode 3 : l'équipe est enchaînée (voisins dans l'ordre des slots), ou le joueur solo à son boulet.
@@ -20,13 +23,17 @@ export class ChainSystem implements EpisodeSystem {
   readonly id = 'chain' as const;
   private lens = new Map<string, number>();
   hanging = new Set<string>();
+  /** Progression de l'arrachage de chaque grille de barreaux (ticks). */
+  pull = new Map<string, number>();
+  /** Corps agrippés aux barreaux ce tick (figés pour la chaîne). */
+  private gripping = new Set<string>();
   constructor(private w: World) {}
 
   active() { return !!this.w.zone.chain && !this.w.switches.has(CHAIN_CUT); }
   maxLen() { return this.w.zone.chain?.length ?? CHAIN.length; }
 
   reset() {
-    this.lens.clear(); this.hanging.clear();
+    this.lens.clear(); this.hanging.clear(); this.pull.clear(); this.gripping.clear();
     const z = this.w.zone;
     if (z.chain && this.w.solo && !this.w.crates.some((c) => c.id === BALL_ID)) {
       const s = z.spawns[0];
@@ -34,7 +41,7 @@ export class ChainSystem implements EpisodeSystem {
       this.w.crates.push({ id: BALL_ID, x, y, vx: 0, vy: 0, carriedBy: null, homeX: x, homeY: y });
     }
   }
-  checkpointReset() { this.hanging.clear(); }
+  checkpointReset() { this.hanging.clear(); this.pull.clear(); }
 
   /** Maillons actuels : joueurs présents (vivants ou à terre) dans l'ordre des slots, plus le boulet en solo. */
   links(): ChainLink[] {
@@ -70,6 +77,8 @@ export class ChainSystem implements EpisodeSystem {
         anchored: !!ball.onGround, solids: buildCollider(this.w.zone, view, null).solids.filter((s) => s.ref !== 'crate:' + BALL_ID),
       });
     }
+    this.updateBars(nodes, links);
+    for (const id of this.gripping) { const n = nodes.get(id); if (n) n.fixed = true; }
     const was = this.hanging;
     const { hanging } = chainStep(nodes, links, this.maxLen());
     for (const l of links) this.lens.set(l.a + '|' + l.b, l.len);
@@ -92,7 +101,52 @@ export class ChainSystem implements EpisodeSystem {
   }
 
   moveOpts(p: PlayerState) { return this.hanging.has(p.id) ? { noUpJump: true } : undefined; }
-  anim(p: PlayerState): PlayerAnim | undefined { return this.hanging.has(p.id) && !p.onGround ? 'climb' : undefined; }
+  anim(p: PlayerState): PlayerAnim | undefined {
+    if (this.hanging.has(p.id) && !p.onGround) return 'climb';
+    if (this.isPulling(p)) return 'lever';
+    return undefined;
+  }
+
+  /**
+   * Barreaux : un corps agrippé à l'anneau (joueur qui maintient F, ou boulet posé contre les barreaux)
+   * et son voisin de chaîne qui tire plus loin, chaîne tendue, F maintenu : la grille cède après BARS.pull ticks.
+   */
+  private updateBars(nodes: Map<string, ChainNode>, links: ChainLink[]) {
+    this.gripping.clear();
+    const F = (id: string) => ((this.w.players.get(id) && this.w.players.get(id)!.status === 'alive' ? this.w.lastInputs[id] ?? 0 : 0) & BTN.help) !== 0;
+    const ncx = (n: ChainNode) => n.x + n.w / 2;
+    for (const bar of entitiesOf(this.w.zone, 'bars')) {
+      if (this.w.switches.has(bar.id)) continue;
+      let pulling = false;
+      for (const l of links) {
+        for (const [hid, oid] of [[l.a, l.b], [l.b, l.a]]) {
+          const h = nodes.get(hid), o = nodes.get(oid);
+          if (!h || !o || o.kind !== 'player' || !F(oid)) continue;
+          const dh = Math.abs(ncx(h) - bar.x), d0 = Math.abs(ncx(o) - bar.x);
+          const holds = h.kind === 'ball' ? dh < BARS.wedge && h.anchored : dh < BARS.grip && F(hid) && h.anchored && Math.abs(h.y + h.h - bar.y) < 30;
+          if (!holds) continue;
+          const sameSide = Math.sign(ncx(h) - bar.x) === Math.sign(ncx(o) - bar.x) || Math.abs(ncx(h) - bar.x) < 20;
+          if (!sameSide || d0 <= dh + 40) continue;
+          this.gripping.add(hid);
+          const d = Math.hypot(ncx(o) - ncx(h), (o.y + o.h * 0.55) - (h.y + (h.kind === 'ball' ? h.h / 2 : h.h * 0.55)));
+          if (d >= l.len - 8 && o.anchored) pulling = true;
+        }
+      }
+      const v = this.pull.get(bar.id) ?? 0;
+      if (pulling) {
+        if (v % 30 === 0) this.w.events.push({ t: 'pull', e: bar.id, x: bar.x, y: bar.y - bar.h / 2 });
+        if (v + 1 >= BARS.pull) {
+          this.w.switches.add(bar.id); this.pull.delete(bar.id);
+          this.w.events.push({ t: 'tear', e: bar.id, x: bar.x, y: bar.y - bar.h / 2 });
+        } else this.pull.set(bar.id, v + 1);
+      } else if (v > 0) this.pull.set(bar.id, Math.max(0, v - 2));
+    }
+  }
+
+  /** Tirer sur la chaîne (F maintenu, chaîne tendue vers des barreaux) : animation « levier ». */
+  isPulling(p: PlayerState) {
+    return this.pull.size > 0 && !!(this.w.lastInputs[p.id] & BTN.help) && p.onGround;
+  }
 
   interact(p: PlayerState): boolean {
     if (!this.w.zone.chain || this.w.switches.has(CHAIN_CUT)) return false;
@@ -111,6 +165,7 @@ export class ChainSystem implements EpisodeSystem {
   snapshot(): ChainSnap | undefined {
     if (!this.w.zone.chain) return undefined;
     const cut = this.w.switches.has(CHAIN_CUT);
-    return { l: cut ? [] : this.links().map((l) => [l.a, l.b, Math.round(l.len)]), h: [...this.hanging], cut: cut ? 1 : 0 };
+    const b = [...this.pull].filter(([, v]) => v > 0).map(([id, v]) => [id, Math.round((v / BARS.pull) * 100)] as [string, number]);
+    return { l: cut ? [] : this.links().map((l) => [l.a, l.b, Math.round(l.len)]), h: [...this.hanging], cut: cut ? 1 : 0, ...(b.length ? { b } : {}) };
   }
 }

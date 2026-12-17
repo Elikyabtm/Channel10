@@ -708,6 +708,59 @@ await test('épisode 3 (aperçu ?dev=1) : boulet enchaîné en solo, traîné pu
   } finally { await ctx.close(); }
 });
 
+await test('épisode 3 (aperçu ?dev=1) : creuser, uniforme et gardien, montée des eaux, monte-charge', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  const open = async (zone) => {
+    await page.goto(`${BASE}/?dev=1&ep=3&zone=${zone}`);
+    await nav(page, 'Entraînement').click({ timeout: 15000 });
+    await page.getByRole('menuitem', { name: /Commencer/ }).click();
+    await until(async () => (await state(p))?.zone === zone && (await state(p))?.players.length === 1, 30000, `zone ${zone + 1} chargée`);
+  };
+  const st = () => page.evaluate(() => { const s = window.__c10.ctrl.lastRenderState; const me = s.players[0]; return { x: me.x, sw: [...s.switches], sys: s.sys }; });
+  const walkTo = async (x, tol = 12) => until(async () => {
+    const d = x - ((await st()).x + 17);
+    if (Math.abs(d) <= tol) return true;
+    await hold(page, d > 0 ? 'KeyD' : 'KeyA', Math.min(250, Math.abs(d) * 2.5));
+    return false;
+  }, 15000, `aller à ${x}`);
+  try {
+    // zone 4, le tunnel : E maintenu contre la terre
+    await open(3);
+    await walkTo(670, 8);
+    await hold(page, 'KeyD', 60);
+    await page.getByText(/maintenir pour creuser/).waitFor({ timeout: 4000 });
+    await page.keyboard.down('KeyE');
+    await until(async () => (await st()).sw.includes('d1'), 4000, 'terre creusée');
+    await page.keyboard.up('KeyE');
+    await walkTo(950);
+    await page.screenshot({ path: `${SHOTS}/ep03-tunnel.png` });
+    // zone 5, le vestiaire : enfiler l'uniforme (casquette), passer devant le gardien
+    await open(4);
+    await walkTo(520);
+    await page.getByText(/enfiler l'uniforme/).waitFor({ timeout: 4000 });
+    await page.keyboard.press('KeyE');
+    await until(async () => (await st()).sys.disguise?.u?.length === 1, 3000, 'uniforme enfilé');
+    await walkTo(1500);
+    assert((await state(p)).phase === 'playing', 'le gardien laisse passer le faux gardien');
+    await page.screenshot({ path: `${SHOTS}/ep03-vestiaire.png` });
+    // zone 6, les égouts : l'eau se met à monter
+    await open(5);
+    await walkTo(650);
+    await until(async () => (await st()).sys.water?.on === 1, 4000, "l'eau monte");
+    await sleep(2500);
+    await page.screenshot({ path: `${SHOTS}/ep03-egouts.png` });
+    // zone 2, le puits : le monte-charge dessiné
+    await open(1);
+    await walkTo(900);
+    await page.screenshot({ path: `${SHOTS}/ep03-puits.png` });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
 await test('épisode 3 à 2 clients : enchaînés, la chaîne retient l\'autre joueur chez les deux clients', async () => {
   const health = await (await fetch(new URL('/health', SERVER))).json();
   if (!health.unlockAll) { console.log('   (serveur sans UNLOCK_ALL_EPISODES=1)'); return SKIP; }

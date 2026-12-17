@@ -1,6 +1,6 @@
 import type { MoveOpts } from '../physics';
 import type { PlayerAnim, PlayerState, SystemId } from '../types';
-import type { World } from '../world';
+import type { DynView, World } from '../world';
 
 /**
  * Système de gameplay propre à un épisode. Le moteur commun (World) appelle ces points d'extension ;
@@ -29,6 +29,8 @@ export interface EpisodeSystem {
   anim?(p: PlayerState): PlayerAnim | undefined;
   /** Après la mise à jour des entités communes, à chaque tick de jeu. */
   step?(): void;
+  /** Complète la vue dynamique utilisée pour les collisions (ex. hauteur des monte-charges). */
+  augmentView?(v: DynView): void;
   /** État envoyé aux clients (snapshot.sys[id]). */
   snapshot?(): unknown;
 }

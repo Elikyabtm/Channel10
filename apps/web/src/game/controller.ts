@@ -1,6 +1,6 @@
 'use client';
 import {
-  BALL_ID, CHAIN, CRATE_SIZE, DT, INPUT_BATCH, PHYS, PLAYER_H, PLAYER_W, chainStep, type ChainNode, type ChainSnap, INTERP_DELAY_MS, MSG, World, buildCollider, carryOpts, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
+  BALL_ID, BTN, CHAIN, HOOK, CRATE_SIZE, DT, INPUT_BATCH, PHYS, PLAYER_H, PLAYER_W, chainStep, type ChainNode, type ChainSnap, INTERP_DELAY_MS, MSG, World, buildCollider, carryOpts, decodePlayer, getEpisode, stepPlayerMovement, trainingEpisode,
   type AvatarId, type DecodedPlayer, type DynView, type EpisodeDef, type GameEvent, type MoveState, type PlayerAnim, type Snapshot, type ZoneDef,
 } from '@channel10/shared';
 import type { NetSession } from '@/lib/net';
@@ -43,6 +43,8 @@ function viewFromSnapshot(s: Snapshot, players: DecodedPlayer[]): DynView {
     brokenIce: new Set(s.ic.filter((i) => i[2]).map((i) => i[0])),
     switches: new Set(s.sw),
     players: players.map((p) => ({ id: p.id, x: p.x, y: p.y, status: p.status })),
+    // épisode 3 : hauteur des monte-charges (plateformes mobiles)
+    lifts: s.sys?.lift as Record<string, number> | undefined,
   };
 }
 
@@ -68,6 +70,9 @@ export class GameController {
   /** Chaîne (épisode 3) : longueurs des maillons et état « pendu » prédits localement, recalés à chaque instantané. */
   private chainLens = new Map<string, number>();
   private chainHang = false;
+  /** Crochet où notre personnage est suspendu (épisode 3) : prédit localement comme la chaîne. */
+  private hook: { x: number; y: number; len: number } | null = null;
+  private hookJump = false;
   private world: World | null = null;
   private offlineState: Snapshot | null = null;
   private unsub: (() => void)[] = [];
@@ -178,8 +183,27 @@ export class GameController {
     // même ralentissement que le serveur (caisse, sac de butin, lingot…)
     const opts = carryOpts(zone, st.carrying);
     const chain = s.sys?.chain as ChainSnap | undefined;
-    stepPlayerMovement(st, bits, col, this.chainHang ? { ...opts, noUpJump: true } : opts);
+    stepPlayerMovement(st, bits, col, this.chainHang || this.hook ? { ...opts, noUpJump: true } : opts);
     if (chain && !chain.cut && chain.l.length) this.predictChain(st, bits, s, players, chain, col.solids);
+    if (this.hook) this.predictHook(st, bits, col.solids);
+  }
+
+  /** Balancement au crochet : même règle que HookSystem (corde de longueur fixe, Saut fait lâcher vers le haut). */
+  private predictHook(st: MoveState, bits: number, solids: ChainNode['solids']) {
+    const h = this.hook!;
+    const jump = (bits & BTN.jump) !== 0, pressed = jump && !this.hookJump;
+    this.hookJump = jump;
+    if (pressed || st.onGround) {
+      if (!st.onGround) { st.vy = Math.min(st.vy, -PHYS.jumpVel * 0.75); st.vx *= 1.15; }
+      this.hook = null;
+      return;
+    }
+    const me: ChainNode = { id: this.myId, kind: 'player', x: st.x, y: st.y, w: PLAYER_W, h: PLAYER_H, vx: st.vx, vy: st.vy, anchored: false, bits, solids };
+    const anchor: ChainNode = { id: 'hook', kind: 'ball', x: h.x, y: h.y, w: 0, h: 0, vx: 0, vy: 0, anchored: true, solids: [], fixed: true };
+    const link = { a: 'hook', b: this.myId, len: h.len };
+    chainStep(new Map([['hook', anchor], [this.myId, me]]), [link], HOOK.rope);
+    h.len = Math.max(HOOK.minRope, Math.min(HOOK.rope, link.len));
+    st.x = me.x; st.y = me.y; st.vx = me.vx; st.vy = me.vy;
   }
 
   /** Même contrainte que le serveur, mais seul notre personnage bouge : les autres et le boulet sont figés à leur dernière position connue. */
@@ -225,6 +249,9 @@ export class GameController {
     const chain = s.sys?.chain as ChainSnap | undefined;
     this.chainLens.clear();
     this.chainHang = !!chain?.h.includes(this.myId);
+    const hk = (s.sys?.hooks as { h: [string, number, number, number][] } | undefined)?.h.find(([pid]) => pid === this.myId);
+    this.hook = hk ? { x: hk[1], y: hk[2], len: hk[3] } : null;
+    this.hookJump = (me.prevBits & BTN.jump) !== 0;
     const st = {
       x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, onGround: me.onGround, coyote: me.coyote,
       jumpBuffer: me.jumpBuffer, climbing: me.climbing, prevBits: me.prevBits, noCut: me.noCut, status: me.status, carrying: me.carrying,

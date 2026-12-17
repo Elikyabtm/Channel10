@@ -4,7 +4,7 @@ Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs
 ## Épisodes
 1. Winter is Coming (Game of Thrones) : froid, torches, ponts, glace, poursuite.
 2. Bella Ciao (La Casa de Papel) : butin, lasers fictifs, coopération.
-3. The Escape (Prison Break) : enchaînés ensemble, puis gardiens, conduits, évasion.
+3. The Escape (Prison Break) : enchaînés ensemble, barreaux, contrepoids, crochets, tunnel, déguisement, montée des eaux.
 4. The Other Side (Stranger Things) : dimensions parallèles.
 5. Player 456 (Squid Game) : mémoire, timing, plateformes.
 6. Don't Look Back (The Walking Dead) : bruit, barricades, sauvetage.
@@ -60,7 +60,7 @@ Répartition visée : environ 60 % de mécaniques de l'épisode 1 (caisses, levi
 **Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin du coffre réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
 
 ## Épisode 3 — The Escape (enchaînés)
-Inspiré des jeux où l'équipe est attachée ensemble : pendant les trois premières zones, les héros sont reliés par une **chaîne de forçats** aux chevilles. À la fin de la zone 3, une pince coupe-boulons les libère ; les zones 4 à 6 se jouent libres.
+Inspiré des jeux où l'équipe est attachée ensemble : pendant les trois premières zones (jusqu'au milieu de la troisième), les héros sont reliés par une **chaîne de forçats** aux chevilles. Une pince coupe-boulons les libère au milieu de la chapelle ; la fin de l'épisode se joue libre. L'épisode n'emprunte aucune mécanique de Bella Ciao : ni gardien à éviter caché, ni caméra, ni terminal, ni panneau, ni conduit, ni tapis roulant, ni poursuite.
 
 **Règles de la chaîne** (`packages/shared/src/chain.ts`, partagées par le serveur et la prédiction du client) :
 - chaîne de 180 px entre voisins, en ligne dans l'ordre des places du salon ;
@@ -70,18 +70,29 @@ Inspiré des jeux où l'équipe est attachée ensemble : pendant les trois premi
 - un joueur qui saute garde son élan et entraîne celui qui est au sol : on saute les fossés ensemble ;
 - si tout le monde tombe, c'est la chute.
 
-**Solo** : la chaîne relie le joueur à un **boulet**. Il se traîne (il ralentit), se porte avec E (90 % de la vitesse, saut complet) pour sauter un fossé, retient le joueur au-dessus du vide, enfonce une dalle et se hisse en haut d'un mur. Il disparaît quand la chaîne est coupée.
+**Solo** : la chaîne relie le joueur à un **boulet**. Il se traîne (il ralentit), se porte avec E (90 % de la vitesse, saut complet) pour sauter un fossé, retient le joueur au-dessus du vide, se hisse en haut d'un mur et sert de point d'ancrage pour arracher les barreaux. Il disparaît quand la chaîne est coupée.
+
+**Mécaniques** (`packages/shared/src/systems/chain.ts` et `systems/escape.ts`) :
+- **Barreaux** : l'un s'agrippe à l'anneau (F maintenu, collé aux barreaux), son voisin de chaîne recule jusqu'à tendre la chaîne et maintient F : les barreaux cèdent en 1,5 s. En solo, le boulet posé contre l'anneau tient lieu d'équipier.
+- **Monte-charge à contrepoids** : deux plateaux reliés par un câble ; le plus lourd descend, l'autre monte. Un joueur ou le boulet pèse 1, une caisse 2.
+- **Crochets** (zones libres) : sauter, E en l'air pour s'accrocher, Gauche / Droite pour se balancer, Saut pour lâcher avec un élan vers le haut.
+- **Terre** : collé à un bloc de terre, E maintenu un peu plus d'une seconde pour le creuser.
+- **Plafond fissuré** : il gronde puis s'effondre sur qui passe dessous (un cœur perdu) ; un étai posé dessous le retient.
+- **Uniforme de gardien** : un seul pour l'équipe. Un gardien voit devant lui (230 px) : un détenu sans uniforme renvoie l'équipe au checkpoint. Le faux gardien passe et badge au lecteur, qui ouvre la passerelle aux autres. L'uniforme est perdu en mourant.
+- **Montée des eaux** : l'eau monte dès qu'un joueur s'avance ; la tête sous l'eau plus de 2/3 de seconde, on se noie.
 
 | Zone | Contenu |
 |---|---|
-| 1. Le transfert | Marcher enchaînés, fossé sauté ensemble, mur à échelle (la chaîne hisse les autres), fossé coupé par un pilier, porte tenue par une caisse sur une dalle. |
-| 2. La blanchisserie | Tapis roulant à contre-courant, gardien (cachés ensemble, puis assommé), fosse avec passerelle roulante, grille à levier qui retombe (5 s, 10 s en solo). |
-| 3. La cour | Projecteur qui balaie la cour, gardien, grillage à échelle, un panneau par joueur à activer ensemble, puis la pince : chaîne coupée. |
-| 4. Les égouts | Libres : courant, égout ouvert, conduit pour passer un mur scellé, vanne cyclique, caisse sur une dalle. |
-| 5. Le mirador | Terminal qui coupe le projecteur, gardien, montée au mirador : le troisième fragment de télécommande déclenche l'alarme et ouvre la sortie. |
-| 6. La fuite | Poursuite par les gardiens jusqu'au trou dans le mur d'enceinte, dernière grille au levier, portail. |
+| 1. Le transfert | Marcher enchaînés, fossé sauté ensemble, mur à échelle (la chaîne hisse les autres), fossé coupé par un pilier, barreaux du quai à arracher. |
+| 2. Le puits | Une caisse sur le plateau du fond fait monter le pont du puits (deux personnes dessus, pas plus), puis deux barreaux à arracher. |
+| 3. La chapelle | Barreaux, la pince coupe la chaîne, puis la nef effondrée traversée de crochet en crochet, avec deux piliers. |
+| 4. Le tunnel | Quatre blocs de terre à creuser, deux plafonds fissurés à étayer. |
+| 5. Le vestiaire | L'uniforme, le gardien du couloir, le badge qui ouvre la passerelle aux autres, le troisième fragment de télécommande, qui ouvre la sortie. |
+| 6. Les égouts | L'eau monte : escalader les blocs et franchir deux grands trous aux crochets jusqu'à la bouche d'égout. |
 
-**Images** : provisoires (décors, ennemis et tenues de l'épisode 2 ; boulet, pince et chaîne dessinés par le jeu). Brief : [HANDOFF_GEMINI.md](HANDOFF_GEMINI.md), § 8.
+**Abandonné pendant la conception** : le pont de chaîne, la poulie entre deux joueurs et la trappe étroite. Avec 180 px de chaîne, ces passages étaient impossibles à deux.
+
+**Images** : provisoires (décors et gardien de l'épisode 2 ; boulet, pince, chaîne, barreaux, monte-charge, terre, étais, uniforme, crochets et eau dessinés par le jeu). Liste à générer : [IMAGES_EP03.md](IMAGES_EP03.md).
 
 ## Suite de la série
 Chaque épisode réutilise des systèmes existants et en ajoute de nouveaux (plan détaillé : `packages/shared/src/levels/roadmap.ts`). L'épisode 10 reprend les compétences des neuf autres, en plus difficile.

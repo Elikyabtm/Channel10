@@ -396,6 +396,7 @@ function touchText(t: string): string {
     .replace(/\(Z \/ W \/ ↑\)/g, '(stick vers le haut)')
     .replace(/Z \/ W \/ ↑ :/g, 'Stick vers le haut :')
     .replace(`${K('S')} / ${K('↓')}`, 'Stick vers le bas :')
+    .replace(`${K('←')} / ${K('→')}`, 'Stick :')
     .replace(/\(S \/ ↓\)/g, '(stick vers le bas)');
 }
 
@@ -412,8 +413,14 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
     const br = entitiesOf(z, 'brazier').find((b) => !st.switches.has(b.id) && near(b.x, b.y - 40, 90));
     return br ? `${K('E')} allumer le brasero` : `${K('E')} poser la torche`;
   }
+  // épisode 3 : évasion
+  const hooks = (st.sys.hooks as { h: [string, number, number, number][] } | undefined)?.h ?? [];
+  if (hooks.some(([pid]) => pid === me.id)) return `${K('←')} / ${K('→')} se balancer · ${K('Saut')} lâcher`;
   if (me.carrying === 'crate:' + BALL_ID) return `${K('E')} poser le boulet`;
+  if (me.carrying?.startsWith('crate:beam')) return `${K('E')} poser l'étai sous le plafond fissuré`;
   if (me.carrying?.startsWith('crate:')) return `${K('E')} poser la caisse`;
+  const digging = (st.sys.dig as { d: [string, string, number][] } | undefined)?.d.find(([pid]) => pid === me.id);
+  if (digging) return `${K('E')} maintenu : vous creusez… ${digging[2]} %`;
   // épisode 2 : infiltration
   if (me.busy) return null; // piratage (fenêtre dédiée) ou conduit
   if (me.carrying?.startsWith('loot:')) {
@@ -427,6 +434,28 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   if (relic) return `${K('E')} prendre le fragment de télécommande${z.episode === 2 ? " · l'alarme va sonner !" : ''}`;
   const cutter = !st.switches.has(CHAIN_CUT) && entitiesOf(z, 'cutter').find((k) => near(k.x, k.y - 40, 80));
   if (cutter) return `${K('E')} couper la chaîne · vous serez libres`;
+  const bars = entitiesOf(z, 'bars').find((b) => !st.switches.has(b.id) && Math.abs(b.x - cx) < 260 && Math.abs(b.y - (me.y + PLAYER_H)) < 40);
+  if (bars) {
+    const solo = st.crates.some((c) => c.id === BALL_ID);
+    return Math.abs(bars.x - cx) < 60
+      ? (solo ? `Posez le boulet contre l'anneau, reculez et maintenez ${K('F')}` : `${K('F')} maintenir : s'agripper à l'anneau`)
+      : `${K('F')} maintenir en reculant : tirer la chaîne`;
+  }
+  const dirt = entitiesOf(z, 'dirt').find((d) => !st.switches.has(d.id) && (me.facing > 0 ? d.x - (me.x + PLAYER_W) : me.x - (d.x + d.w)) >= -4
+    && (me.facing > 0 ? d.x - (me.x + PLAYER_W) : me.x - (d.x + d.w)) <= 26 && me.y + PLAYER_H > d.y + 6);
+  if (dirt && !me.carrying) return `${K('E')} maintenir pour creuser`;
+  const worn = (st.sys.disguise as { u: string[] } | undefined)?.u ?? [];
+  const uni = entitiesOf(z, 'uniform').find((u) => near(u.x, u.y - 60));
+  if (uni) {
+    if (worn.includes(me.id)) return `${K('E')} reposer l'uniforme`;
+    const other = st.players.find((o) => worn.includes(o.id));
+    return other ? `Uniforme déjà porté par ${other.name}` : `${K('E')} enfiler l'uniforme de gardien · un seul pour l'équipe`;
+  }
+  const reader = entitiesOf(z, 'reader').find((r) => !st.switches.has(r.id) && near(r.x, r.y - 50));
+  if (reader) return worn.includes(me.id) ? `${K('E')} badger` : "Badge de gardien requis : il faut l'uniforme";
+  const chained = !!z.chain && !st.switches.has(CHAIN_CUT);
+  const hook = !chained && !me.carrying && entitiesOf(z, 'hook').find((k) => Math.abs(k.x - cx) < 260 && k.y < me.y && me.y - k.y < 380);
+  if (hook) return `Sautez vers le crochet puis ${K('E')} en l'air pour l'attraper`;
   const panel = entitiesOf(z, 'panel').find((pn) => !st.switches.has(pn.group) && !st.switches.has(pn.id) && near(pn.x, pn.y - 40, 64));
   if (panel) return `${K('E')} activer le panneau · tous en même temps !`;
   const lootIt = (st.sys.loot as { it: [string, number, number, string, number][] } | undefined)?.it
@@ -441,7 +470,7 @@ function contextPrompt(st: RState, me: RPlayer, z: ZoneDef): string | null {
   const torch = st.torches.find((t) => !t.holder && near(t.x, t.y - 30, 80));
   if (torch) return `${K('E')} prendre la torche`;
   const crate = st.crates.find((c) => !c.carriedBy && near(c.x + CRATE_SIZE / 2, c.y + CRATE_SIZE / 2, INTERACT_RANGE + 10));
-  if (crate) return crate.id === BALL_ID ? `${K('E')} porter le boulet · plus lent` : `${K('E')} porter la caisse`;
+  if (crate) return crate.id === BALL_ID ? `${K('E')} porter le boulet · plus lent` : crate.id.startsWith('beam') ? `${K('E')} porter l'étai` : `${K('E')} porter la caisse`;
   const ex = z.exit;
   if (cx > ex.x - 20 && cx < ex.x + ex.w + 20 && cy > ex.y) {
     const waiting = st.players.filter((p) => p.status !== 'away' && !(p.x + PLAYER_W > ex.x && p.x < ex.x + ex.w)).length;
