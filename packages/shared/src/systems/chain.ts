@@ -100,6 +100,9 @@ export class ChainSystem implements EpisodeSystem {
     const c = entitiesOf(this.w.zone, 'cutter').find((e) => Math.abs(e.x - px) < INTERACT_RANGE && Math.abs(e.y - 30 - py) < INTERACT_RANGE + 30);
     if (!c) return false;
     this.w.switches.add(CHAIN_CUT); this.hanging.clear();
+    // solo : le boulet reste sur place, détaché (il disparaît : on ne le porte plus)
+    for (const q of this.w.players.values()) if (q.carrying === 'crate:' + BALL_ID) q.carrying = null;
+    this.w.crates = this.w.crates.filter((k) => k.id !== BALL_ID);
     p.actionTimer = 30;
     this.w.events.push({ t: 'cut', p: p.id, e: c.id, x: c.x, y: c.y });
     return true;

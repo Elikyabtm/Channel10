@@ -15,8 +15,8 @@ const REGISTRY: Record<number, () => EpisodeDef> = {
     number: 2, title: 'Bella Ciao', zones: EP02_ZONES, art: 'ep02', skin: 'ep02',
     systems: ['alert', 'detection', 'lasers', 'hacking', 'panels', 'loot', 'vents', 'relic'],
   }),
-  // en construction : pas encore « available » dans EPISODES (aperçu : ?dev=1&ep=3&zone=0) ; images provisoires de l'épisode 2
-  3: () => ({ number: 3, title: 'The Escape', zones: EP03_ZONES, art: 'ep02', systems: ['chain', 'relic'] }),
+  // images et tenues provisoires de l'épisode 2 en attendant celles de l'épisode 3
+  3: () => ({ number: 3, title: 'The Escape', zones: EP03_ZONES, art: 'ep02', skin: 'ep02', systems: ['chain', 'alert', 'detection', 'hacking', 'panels', 'vents', 'relic'] }),
 };
 
 export function getEpisode(n: number): EpisodeDef | null {

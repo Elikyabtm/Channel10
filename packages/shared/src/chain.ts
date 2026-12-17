@@ -15,7 +15,7 @@ import { BTN, type Rect } from './types';
  */
 export const CHAIN = {
   /** Longueur maximale (px, entre les centres des corps). */
-  length: 170,
+  length: 180,
   /** Longueur minimale en grimpant. */
   min: 46,
   /** Vitesse de montée / descente le long de la chaîne (px/s). */
@@ -25,7 +25,7 @@ export const CHAIN = {
   /** Au-delà de `snap` × longueur (réapparition, téléportation) : on recolle le corps libre à côté de l'autre. */
   snap: 2.6,
   /** Itérations de résolution (chaîne de 4). */
-  iterations: 4,
+  iterations: 6,
 };
 
 export interface ChainNode {
@@ -47,11 +47,20 @@ export interface ChainLink { a: string; b: string; len: number }
 const cx = (n: ChainNode) => n.x + n.w / 2;
 const cy = (n: ChainNode) => n.y + (n.kind === 'player' ? n.h * 0.55 : n.h / 2);
 
+/** `x` pend nettement sous `ref`. */
+const below = (x: ChainNode, ref: ChainNode) => cy(x) > cy(ref) + 20;
+
+/**
+ * Part de la correction prise par `n` (face à `o`).
+ * - un corps en l'air SOUS un corps posé pend : le corps posé le retient (0) ;
+ * - un corps en l'air au-dessus ou au niveau (saut) garde son élan et entraîne le corps posé ;
+ * - deux corps posés : celui qui tire traîne l'autre, le boulet se traîne facilement.
+ */
 function weight(n: ChainNode, o: ChainNode, lift: boolean): number {
   if (n.fixed) return 0;
   if (o.fixed) return 1;
-  if (!n.anchored || lift) return 1;
-  if (!o.anchored) return 0;
+  if (!n.anchored || lift) return o.anchored && !below(n, o) ? 0.35 : 1;
+  if (!o.anchored) return below(o, n) ? 0 : n.kind === 'ball' ? 1 : 0.65;
   if (n.kind === 'ball') return 1;
   return o.kind === 'ball' ? 0.15 : 0.5;
 }

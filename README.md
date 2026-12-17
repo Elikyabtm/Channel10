@@ -115,7 +115,7 @@ Options d'accessibilité : intensité des tremblements de caméra (0 à 100 %) e
 
 ### Aperçu développeur
 
-`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 hors ligne via « Entraînement » ; ajouter `&ep=2` pour l'épisode 2. Avec `?dev=1`, le menu affiche cette entrée « Entraînement », un outil de développement absent du menu public : il permet de tester sans serveur. Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
+`http://localhost:3000/?dev=1&zone=N` (N = 0 à 5) lance la zone N de l'épisode 1 hors ligne via « Entraînement » ; ajouter `&ep=2` ou `&ep=3` pour les épisodes 2 et 3. Avec `?dev=1`, le menu affiche cette entrée « Entraînement », un outil de développement absent du menu public : il permet de tester sans serveur. Uniquement pour l'inspection visuelle : en ligne, le serveur impose l'ordre des zones.
 `?server=wss://hote` force l'URL du serveur temps réel (utilisé par le test de latence).
 
 ## Déploiement

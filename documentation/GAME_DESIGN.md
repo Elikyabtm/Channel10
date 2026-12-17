@@ -4,7 +4,7 @@ Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs
 ## Épisodes
 1. Winter is Coming (Game of Thrones) : froid, torches, ponts, glace, poursuite.
 2. Bella Ciao (La Casa de Papel) : butin, lasers fictifs, coopération.
-3. The Escape (Prison Break) : gardiens, cachettes, diversion.
+3. The Escape (Prison Break) : enchaînés ensemble, puis gardiens, conduits, évasion.
 4. The Other Side (Stranger Things) : dimensions parallèles.
 5. Player 456 (Squid Game) : mémoire, timing, plateformes.
 6. Don't Look Back (The Walking Dead) : bruit, barricades, sauvetage.
@@ -15,7 +15,7 @@ Jeu navigateur 2D cartoon en vue latérale, coopération en ligne 2 à 4 joueurs
 
 Progression linéaire : chaque épisode terminé rapporte un fragment de télécommande et débloque la chaîne suivante. The Director reste l'antagoniste de toute la série ; le dixième fragment, récupéré à la fin de The Last Hope, complète la télécommande et permet de quitter la télévision.
 
-Priorité de développement : épisodes 1 et 2 jouables ; les épisodes suivants dans l'ordre.
+Priorité de développement : épisodes 1, 2 et 3 jouables ; les épisodes suivants dans l'ordre.
 
 ## Épisode 1
 Forêt : tutoriel, sauts, caisse et entraide. Village : froid et torche partagée. Forteresse : leviers et pont-levis. Souterrains : pièges et patrouilles. Lac : glace fragile, puis le premier **fragment de télécommande** sur la rive : le prendre (E, même torche en main) lève la herse de sortie et réveille le Roi de glace (début de la poursuite à la zone suivante). Mur : poursuite et portail. Le front de glace avance plus vite (210 px/s) ; la grande crevasse et l'escalier vers le rempart sont en **glace qui cède en une demi-seconde** (le poids ne s'additionne pas à plusieurs) : il faut enchaîner les sauts sans s'arrêter. Deux squelettes et deux loups. Checkpoints entre zones. Victoire quand tous les joueurs actifs atteignent le portail. Mort : réanimation possible puis checkpoint; équipe éliminée : reprise de zone. Adapter les mécanismes à 2, 3 ou 4 joueurs sans blocage.
@@ -58,6 +58,30 @@ Répartition visée : environ 60 % de mécaniques de l'épisode 1 (caisses, levi
 **Tenues** : les quatre héros gardent leur visage, leur coiffure et leur silhouette ; seuls la combinaison rouge et le masque doivent changer (`characters/<héros>/ep02`). Les dessins fournis jusqu'ici n'étaient pas dans le style de l'épisode 1 et n'avaient que 4 animations sur 8 : une tenue n'est donc affichée que si elle couvre toutes les animations du héros de base, sinon l'épisode montre les héros de l'épisode 1. Liste des dessins à produire : [BRIEF_PERSONNAGES_EP02.md](BRIEF_PERSONNAGES_EP02.md).
 
 **Solo** : entièrement terminable seul (fenêtres de panneaux allongées, panneaux d'équipe ignorés, butin du coffre réduit, temps de piratage allongé, séquences de 5 flèches ramenées à 4, terminaux temporisés ouverts 30 s au lieu de 15, alerte du coffre qui redescend à mi-vitesse). Ces réglages viennent d'un retour de test : le coffre était trop dur seul. Vérifié par un parcours complet automatisé, sans alarme.
+
+## Épisode 3 — The Escape (enchaînés)
+Inspiré des jeux où l'équipe est attachée ensemble : pendant les trois premières zones, les héros sont reliés par une **chaîne de forçats** aux chevilles. À la fin de la zone 3, une pince coupe-boulons les libère ; les zones 4 à 6 se jouent libres.
+
+**Règles de la chaîne** (`packages/shared/src/chain.ts`, partagées par le serveur et la prédiction du client) :
+- chaîne de 180 px entre voisins, en ligne dans l'ordre des places du salon ;
+- détendue : aucun effet ; tendue : on ne peut plus s'éloigner, celui qui tire traîne l'autre (à demi-vitesse) ;
+- un joueur au sol retient celui qui tombe : il pend au bout, se balance, grimpe (Haut), descend (Bas) ou saute depuis la chaîne ;
+- celui qui est en haut d'un mur hisse les autres en avançant ;
+- un joueur qui saute garde son élan et entraîne celui qui est au sol : on saute les fossés ensemble ;
+- si tout le monde tombe, c'est la chute.
+
+**Solo** : la chaîne relie le joueur à un **boulet**. Il se traîne (il ralentit), se porte avec E (90 % de la vitesse, saut complet) pour sauter un fossé, retient le joueur au-dessus du vide, enfonce une dalle et se hisse en haut d'un mur. Il disparaît quand la chaîne est coupée.
+
+| Zone | Contenu |
+|---|---|
+| 1. Le transfert | Marcher enchaînés, fossé sauté ensemble, mur à échelle (la chaîne hisse les autres), fossé coupé par un pilier, porte tenue par une caisse sur une dalle. |
+| 2. La blanchisserie | Tapis roulant à contre-courant, gardien (cachés ensemble, puis assommé), fosse avec passerelle roulante, grille à levier qui retombe (5 s, 10 s en solo). |
+| 3. La cour | Projecteur qui balaie la cour, gardien, grillage à échelle, un panneau par joueur à activer ensemble, puis la pince : chaîne coupée. |
+| 4. Les égouts | Libres : courant, égout ouvert, conduit pour passer un mur scellé, vanne cyclique, caisse sur une dalle. |
+| 5. Le mirador | Terminal qui coupe le projecteur, gardien, montée au mirador : le troisième fragment de télécommande déclenche l'alarme et ouvre la sortie. |
+| 6. La fuite | Poursuite par les gardiens jusqu'au trou dans le mur d'enceinte, dernière grille au levier, portail. |
+
+**Images** : provisoires (décors, ennemis et tenues de l'épisode 2 ; boulet, pince et chaîne dessinés par le jeu). Brief : [HANDOFF_GEMINI.md](HANDOFF_GEMINI.md), § 8.
 
 ## Suite de la série
 Chaque épisode réutilise des systèmes existants et en ajoute de nouveaux (plan détaillé : `packages/shared/src/levels/roadmap.ts`). L'épisode 10 reprend les compétences des neuf autres, en plus difficile.

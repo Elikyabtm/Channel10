@@ -82,7 +82,7 @@ export interface EpisodeInfo {
 export const EPISODES: EpisodeInfo[] = [
   { number: 1, title: 'Winter is Coming', theme: 'Froid, torches, ponts, glace, poursuite', available: true },
   { number: 2, title: 'Bella Ciao', theme: 'Discrétion, alerte, lasers, piratage, butin, poursuite', available: true },
-  { number: 3, title: 'The Escape', theme: 'Gardiens, cachettes, diversion', available: false },
+  { number: 3, title: 'The Escape', theme: 'Enchaînés, gardiens, évasion', available: true },
   { number: 4, title: 'The Other Side', theme: 'Dimensions parallèles', available: false },
   { number: 5, title: 'Player 456', theme: 'Mémoire, timing, plateformes', available: false },
   { number: 6, title: "Don't Look Back", theme: 'Bruit, barricades, sauvetage', available: false },

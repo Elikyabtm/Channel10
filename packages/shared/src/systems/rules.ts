@@ -24,6 +24,8 @@ export function lootType(zone: ZoneDef, id: string): LootType | null {
 /** Facteurs de déplacement d'un joueur selon ce qu'il porte (serveur et prédiction client). */
 export function carryOpts(zone: ZoneDef, carrying: string | null): { speedFactor: number; jumpFactor: number } {
   if (!carrying) return { speedFactor: 1, jumpFactor: 1 };
+  // boulet (épisode 3, solo) : plus léger qu'une caisse, on peut sauter un fossé avec
+  if (carrying === 'crate:ball') return { speedFactor: 0.9, jumpFactor: 1 };
   if (carrying.startsWith('crate:')) return { speedFactor: PHYS.carrySpeedFactor, jumpFactor: PHYS.carryJumpFactor };
   if (carrying.startsWith('loot:')) {
     const t = lootType(zone, carrying.slice(5));

@@ -80,10 +80,11 @@ async function setupGame(browser, n, latency = 0, episode = 1) {
   }
   try {
     await until(async () => (await host.page.locator('.card:not(.empty)').count()) === n, 10000, 'cartes joueurs');
-    if (episode === 2) {
+    if (episode > 1) {
       // l'hôte choisit l'épisode dans le salon ; tout le monde voit le changement
-      await host.page.getByRole('radio', { name: /Bella Ciao/ }).click();
-      for (const p of players) await p.page.getByText('Épisode 02 · Bella Ciao').waitFor({ timeout: 8000 });
+      const title = { 2: 'Bella Ciao', 3: 'The Escape' }[episode];
+      await host.page.getByRole('radio', { name: new RegExp(title) }).click();
+      for (const p of players) await p.page.getByText(`Épisode 0${episode} · ${title}`).waitFor({ timeout: 8000 });
     }
     for (const p of players) await p.page.getByRole('button', { name: 'Prêt !' }).click();
     const start = host.page.getByRole('button', { name: 'Lancer la partie' });
@@ -372,7 +373,7 @@ await test('accueil : les carrousels défilent (flèches, trackpad) et la fenêt
       await page.getByRole('dialog').getByText(unlockAll ? 'Jouer en solo' : /Terminez l.épisode 1/).first().waitFor({ timeout: 3000 });
       await page.keyboard.press('Escape');
       await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
-      await page.getByRole('button', { name: /Épisode 3 :/ }).click();
+      await page.getByRole('button', { name: /Épisode 4 :/ }).click();
       await page.getByRole('dialog').getByText('Bientôt disponible').waitFor({ timeout: 3000 });
       await page.keyboard.press('Escape');
       await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
@@ -676,6 +677,58 @@ await test('épisode 2 à 2 clients : l\'hôte choisit Bella Ciao, tenues et ale
     await hold(players[0].page, 'KeyD', 700);
     await until(async () => (await state(players[1])).players.find((x) => x.id === me).x > before + 80, 5000, 'déplacement vu par l\'autre client');
     await players[1].page.screenshot({ path: `${SHOTS}/ep02-2p.png` });
+    for (const pl of players) assert(pl.errors.length === 0, `erreurs console chez ${pl.name}: ${pl.errors.join(' | ')}`);
+  } finally { await teardown(players); }
+});
+
+await test('épisode 3 (aperçu ?dev=1) : boulet enchaîné en solo, traîné puis porté, chaîne dessinée', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  const p = { page, errors: [] };
+  page.on('pageerror', (e) => p.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()); });
+  try {
+    await page.goto(`${BASE}/?dev=1&ep=3&zone=0`);
+    await nav(page, 'Entraînement').click({ timeout: 15000 });
+    await page.getByRole('menuitem', { name: /Commencer/ }).click();
+    await until(async () => (await state(p))?.players.length === 1, 30000, 'aperçu chargé');
+    const chain = () => page.evaluate(() => { const s = window.__c10.ctrl.lastRenderState; const b = s.crates.find((c) => c.id === 'ball'); const me = s.players[0]; return { l: s.sys.chain?.l ?? [], ball: b && { x: b.x, by: b.carriedBy }, x: me.x }; });
+    const c0 = await chain();
+    assert(c0.l.length === 1 && c0.l[0][1] === 'crate:ball' && c0.ball, `boulet enchaîné : ${JSON.stringify(c0)}`);
+    await hold(page, 'KeyD', 1500);
+    const c1 = await chain();
+    assert(c1.ball.x > c0.ball.x + 100 && c1.x - c1.ball.x < 200, `boulet traîné : ${JSON.stringify(c1)}`);
+    await page.screenshot({ path: `${SHOTS}/ep03-boulet.png` });
+    // revenir au boulet, puis E
+    await until(async () => { const c = await chain(); if (c.x - c.ball.x > 90) { await hold(page, 'KeyA', 120); return false; } return true; }, 6000, 'revenir au boulet');
+    await page.keyboard.press('KeyE');
+    await until(async () => (await chain()).ball.by, 3000, 'boulet porté (E)');
+    await page.getByText(/poser le boulet/).waitFor({ timeout: 3000 });
+    assert(p.errors.length === 0, `erreurs console : ${p.errors.join(' | ')}`);
+  } finally { await ctx.close(); }
+});
+
+await test('épisode 3 à 2 clients : enchaînés, la chaîne retient l\'autre joueur chez les deux clients', async () => {
+  const health = await (await fetch(new URL('/health', SERVER))).json();
+  if (!health.unlockAll) { console.log('   (serveur sans UNLOCK_ALL_EPISODES=1)'); return SKIP; }
+  const { players } = await setupGame(browser, 2, 0, 3);
+  try {
+    for (const pl of players) assert(await pl.page.evaluate(() => window.__c10.ctrl.episode.number) === 3, `épisode 3 chez ${pl.name}`);
+    const link = () => players[1].page.evaluate(() => window.__c10.ctrl.lastRenderState.sys.chain?.l ?? []);
+    await until(async () => (await link()).length === 1, 5000, 'un maillon entre les deux joueurs');
+    const me = (await state(players[0])).me;
+    const other = (await state(players[1])).me;
+    // p0 court seul vers la droite : la chaîne entraîne l'autre, vu des deux côtés
+    const startOther = (await state(players[0])).players.find((x) => x.id === other).x;
+    await hold(players[0].page, 'KeyD', 1800);
+    await sleep(400);
+    for (const pl of players) {
+      const ps = (await state(pl)).players;
+      const a = ps.find((x) => x.id === me), b = ps.find((x) => x.id === other);
+      assert(Math.abs(a.x - b.x) < 200, `distance limitée par la chaîne chez ${pl.name} : ${Math.round(a.x)} / ${Math.round(b.x)}`);
+      assert(b.x > startOther + 40, `l'autre joueur est entraîné chez ${pl.name} : ${Math.round(startOther)} → ${Math.round(b.x)} (moi ${Math.round(a.x)})`);
+    }
+    await players[1].page.screenshot({ path: `${SHOTS}/ep03-2p.png` });
     for (const pl of players) assert(pl.errors.length === 0, `erreurs console chez ${pl.name}: ${pl.errors.join(' | ')}`);
   } finally { await teardown(players); }
 });

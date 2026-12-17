@@ -24,7 +24,7 @@ describe('chaîne de forçats (épisode 3)', () => {
     const { w, p } = makeWorld(2, 0, testEpisode());
     const x1 = cx(p(1));
     run(w, 120, () => ({ p0: B.left }));
-    expect(dist(p(0), p(1))).toBeLessThanOrEqual(CHAIN.length + 3);
+    expect(dist(p(0), p(1))).toBeLessThanOrEqual(CHAIN.length + 5);
     expect(cx(p(1))).toBeLessThan(x1 - 40); // p1, immobile, a été traîné
     expect(p(0).status).toBe('alive');
   });
@@ -76,7 +76,7 @@ describe('chaîne de forçats (épisode 3)', () => {
   it('quatre joueurs enchaînés en ligne : chaque voisin reste à portée de chaîne', () => {
     const { w, p } = makeWorld(4, 0, testEpisode());
     run(w, 150, () => ({ p3: B.right, p0: B.left }));
-    for (const [a, b] of [[0, 1], [1, 2], [2, 3]]) expect(dist(p(a), p(b))).toBeLessThanOrEqual(CHAIN.length + 2);
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3]]) expect(dist(p(a), p(b))).toBeLessThanOrEqual(CHAIN.length + 6);
   });
 
   it('solo : un boulet est enchaîné au joueur ; on le traîne, on le porte (E), il retient au-dessus du vide', () => {

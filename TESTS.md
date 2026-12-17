@@ -8,9 +8,10 @@ Environnement : conteneur Linux, Node 22, Chromium headless (Playwright). Derni�
 | --- | --- | --- |
 | Typage (shared, server, web) | `npm run typecheck` | OK, 0 erreur |
 | Build production | `npm run build` | OK. Serveur bundlé en `dist/index.js` et démarré (`/health` répond) ; Next.js compile sans avertissement |
-| Simulation, règles coop et solo, systèmes de l'épisode 2, parcours complets des épisodes 1 et 2 | `npm test -w @channel10/shared` | **89 / 89** (dont les nouvelles mécaniques Bella Ciao et les parcours complets des six zones refaites, solo à 4 joueurs) |
+| Simulation, règles coop et solo, systèmes des épisodes 2 et 3, parcours complets des épisodes 1, 2 et 3 | `npm test -w @channel10/shared` | **101 / 101** (dont la chaîne de forçats et le parcours complet de l'épisode 3, solo à 4 joueurs) |
 | Serveur Colyseus, vrais clients, comptes, verrou des épisodes | `npm test -w @channel10/server` | **24 / 24** |
-| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **17 / 17** (dont téléphone tactile émulé), 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec l'épisode 3) | `npm run test:e2e` | **19 / 19** (le test de l'accueil a été corrigé puis relancé seul : 1 / 1), 2 tests des comptes ignorés |
+| Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée et nouvelles mécaniques de l'épisode 2) | `npm run test:e2e` | **17 / 17** (exécution précédente, dont téléphone tactile émulé), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, `UNLOCK_ALL_EPISODES=1`, sans Supabase (avec manette simulée) | `npm run test:e2e` | **14 / 14** (exécution précédente), 2 tests des comptes ignorés |
 | Navigateurs réels, serveurs de dev, épisodes verrouillés, faux Supabase | `npm run test:e2e` | **13 / 13**, 2 tests de l'épisode 2 en ligne ignorés (ils exigent l'épisode 2 ouvert) |
 | Navigateurs réels, serveurs de dev, sans Supabase (nouvelle interface) | `npm run test:e2e` | **10 / 10**, 2 tests des comptes ignorés |
@@ -213,6 +214,16 @@ Ajouts depuis le plan Bella Ciao :
 
 **Contrôle visuel** : captures des six zones via `?dev=1&ep=2&zone=N` (sols, passerelles, caméras et cônes, lasers, terminaux et panneaux, butin, dépôt, conduits, gardes, obscurité du tunnel).
 
+### Épisode 3 — The Escape
+
+**Chaîne de forçats** (`packages/shared/test/chain.test.ts`, 8 tests) : distance limitée et coéquipier traîné ; rien ne change dans une zone sans chaîne ; un joueur qui tombe dans une fosse reste pendu, grimpe (Haut) et saute depuis la chaîne ; le coéquipier qui recule le hisse ; si tout le monde tombe, c'est la chute ; quatre joueurs en ligne ; solo : boulet traîné, porté (E), qui retient au-dessus du vide ; la pince coupe la chaîne.
+
+**Parcours complet** (`packages/shared/test/ep03-play.test.ts`) : les six zones jouées avec de vraies entrées, en solo, à 2, 3 et 4 joueurs, jusqu'à la victoire, sans alarme. Zones 1 à 3 enchaînés (fossés sautés ensemble, murs à échelle où la chaîne hisse les autres ou le boulet, passerelle roulante, gardien assommé, projecteur, panneaux simultanés, pince), zones 4 à 6 libres (courant, conduits, vanne cyclique, terminal, mirador et fragment, poursuite). Réglages trouvés grâce à ce test : fossé de 160 px, chaîne de 180 px (au-delà, un joueur pendu toucherait le fond mortel), un joueur en l'air au-dessus d'un coéquipier l'entraîne au lieu d'être stoppé net, le boulet posé ne glisse plus sur son élan, et il se porte en gardant presque toute la vitesse et le saut.
+
+**Navigateurs réels** :
+- aperçu `?dev=1&ep=3` : boulet enchaîné, traîné en courant, repris avec E (« poser le boulet ») ;
+- 2 clients : l'hôte choisit The Escape dans le salon ; le joueur qui court entraîne l'autre, la distance reste limitée par la chaîne chez les deux clients.
+
 ## Limites connues
 
 - **Manette** : testée uniquement avec une manette simulée (API Gamepad remplacée dans le navigateur), pas avec une vraie manette. La disposition « standard » est supposée ; une manette non standard peut avoir d'autres numéros de boutons. Pas de réassignation des touches.
@@ -237,4 +248,8 @@ Ajouts depuis le plan Bella Ciao :
   - Le garde et le chien marchent sur deux poses (marche et repos alternées) ; la caisse portée est dessinée par le jeu devant le héros, faute de pose dédiée « porter ».
   - Pas d'image fournie pour le terminal, le dépôt, les sols ni la police : remplacements décrits dans `documentation/ASSETS_EP02.md`.
   - Les nouveautés (épisode 2, choix d'épisode, `/health` avec `"episodes"`) ne sont pas encore déployées : il faut redéployer Railway puis Vercel.
-- **Bureau uniquement.** Le jeu se joue au clavier, sur ordinateur ; le mobile n'est pas pris en charge.
+- **Épisode 3.**
+  - Parcours complet prouvé dans la simulation seulement ; dans le navigateur, seuls la chaîne, le boulet et l'entraînement d'un coéquipier sont testés. Pas encore joué par des humains : la longueur de la chaîne, la force d'entraînement et les fossés restent à régler.
+  - En ligne, chaque écran prévoit son propre joueur ; les autres et le boulet sont figés à leur dernière position connue. Quand la chaîne est tendue, de petits à-coups sont possibles (testé seulement en local, sans vraie latence).
+  - Images provisoires : décors, ennemis et tenues de l'épisode 2 ; boulet, pince et chaîne dessinés par le jeu. Brief des vraies images : `documentation/HANDOFF_GEMINI.md`, § 8.
+  - Pas encore déployé : il faut redéployer Railway puis Vercel.

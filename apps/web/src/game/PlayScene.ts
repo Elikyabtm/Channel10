@@ -654,7 +654,7 @@ export class PlayScene extends Phaser.Scene {
       }
       const carrier = c.carriedBy ? st.players.find((p) => p.id === c.carriedBy) : null;
       // tenue d'épisode : les dessins de portage ont les bras tendus mais vides, la caisse est dessinée ici
-      if (carrier && skinOwner(this.manifest, carrier.avatar, this.ctrl.episode.skin).includes('@')) {
+      if (carrier && (c.id === BALL_ID || skinOwner(this.manifest, carrier.avatar, this.ctrl.episode.skin).includes('@'))) {
         const size = 52;
         img.setDisplaySize(size, size).setDepth(19).setVisible(carrier.status === 'alive');
         img.setPosition(carrier.x + PLAYER_W / 2 + carrier.facing * 20 - size / 2, carrier.y + PLAYER_H - 44 - size / 2);
@@ -664,6 +664,8 @@ export class PlayScene extends Phaser.Scene {
       img.setPosition(c.x - 3, c.y - 6);
       img.setVisible(!c.carriedBy); // portée : dessinée dans l'animation « carry » de la tenue de base
     }
+    // objet retiré (boulet détaché quand la chaîne est coupée)
+    for (const [id, img] of this.crates) if (!seen.has(id)) { img.destroy(); this.crates.delete(id); }
   }
 
   private syncTorches(st: RState) {
@@ -898,10 +900,10 @@ export class PlayScene extends Phaser.Scene {
         const t = i / n, u = 1 - t;
         pts.push({ x: u * u * p0.x + 2 * u * t * mx + t * t * p1.x, y: u * u * p0.y + 2 * u * t * my + t * t * p1.y });
       }
-      g.lineStyle(6, 0x1c1d22, 1);
+      g.lineStyle(8, 0x1c1d22, 1);
       g.strokePoints(pts, false);
       // maillons : un trait clair sur deux
-      g.lineStyle(3, 0x9aa0ad, 1);
+      g.lineStyle(4, 0xb4bac6, 1);
       for (let i = 0; i < pts.length - 1; i += 2) g.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
       g.lineStyle(2, 0x5d626e, 1);
       for (let i = 1; i < pts.length - 1; i += 2) g.lineBetween(pts[i].x, pts[i].y - 1.5, pts[i + 1].x, pts[i + 1].y - 1.5);
