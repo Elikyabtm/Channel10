@@ -252,4 +252,86 @@ levels/02-heist/props/<nom>.png
 levels/02-heist/terrain/<nom>.png
 levels/02-heist/enemies/<nom>.png
 levels/02-heist/backgrounds/<nom>.png
+characters/<héros>/ep03/<animation>/NN.png    (détenus, § 8.1)
+characters/<héros>/ep03/portrait.png
+levels/03-escape/props|terrain|enemies|backgrounds/<nom>.png
 ```
+
+---
+
+## 8. Épisode 3 « The Escape » : liste à produire
+
+L'évasion d'une prison. Dans les zones 1 à 3, les quatre héros sont **enchaînés les uns aux autres par les chevilles** (chaîne de forçats) ; en solo, la chaîne relie le héros à un **boulet**. À la fin de la zone 3, ils coupent la chaîne avec une pince coupe-boulons. Les zones 4 à 6 se jouent libres.
+
+Ambiance : prison de nuit, béton gris-bleu, grillages, barbelés, jaune des projecteurs, orange des uniformes. Fun et jamais violent.
+
+La chaîne elle-même est **dessinée par le jeu** (elle s'étire et pend) : ne pas la dessiner sur les héros. Seul un **anneau de fer à la cheville droite** fait partie de la tenue.
+
+### 8.1 Héros en tenue de détenu (priorité 1)
+
+Mêmes personnes que l'épisode 2 (visages, coiffures, proportions identiques), seule la tenue change :
+
+| Héros | Tenue |
+| --- | --- |
+| Aya | combinaison orange manches retroussées, bandana noué dans les cheveux, baskets usées |
+| Naïl | combinaison orange ouverte sur un débardeur blanc, bonnet gris |
+| Anna | combinaison orange un peu trop grande, ceinturée, tresse sur l'épaule |
+| Tom | combinaison orange aux manches arrachées, bandeau de sueur |
+
+Pour les quatre : numéro de détenu inventé sur la poitrine (pas de texte lisible au-delà de 3 chiffres), **anneau de fer à la cheville droite**, mains libres (aucun objet tenu).
+
+Animations et nombre d'images : **les mêmes que l'épisode 2** (§ 5.2 : attente 3, marche 4, course 5, saut 5, chute 4, levier 3, portage 4, à terre 4, victoire 5, échelle 4), soit 41 images par héros. L'animation « échelle » sert aussi quand on grimpe le long de la chaîne : garder les deux mains devant, comme agrippées à une corde.
+
+Format identique (§ 5.3) : 256 × 256, fond transparent, tourné vers la droite, pieds sur y = 220. Plus un **portrait en pied** par héros (au moins 540 × 720, fond transparent).
+
+### 8.2 Objets de gameplay (priorité 1)
+
+Dossier `levels/03-escape/props/`, mêmes règles qu'au § 4.2 :
+
+| Fichier | Contenu | Contrainte de forme |
+| --- | --- | --- |
+| `ball.png` | boulet en fonte avec un gros anneau sur le dessus | **carré**, affiché en 70 × 70, anneau centré en haut |
+| `cutter.png` | grosse pince coupe-boulons à manches rouges | plus large que haute (environ 2 × 1) |
+| `chain-link.png` | un maillon de chaîne vu de côté (facultatif : le jeu dessine la chaîne) | petit, environ 40 × 24 |
+| `crate.png` | caisse de linge ou chariot de blanchisserie, portable | **carré**, affiché en 70 × 70 |
+| `flag-off.png` / `flag-on.png` | checkpoint : gyrophare éteint puis allumé (vert) sur un poteau | haut et étroit |
+| `lever-off.png` / `lever-on.png` | levier de cellule sur boîtier mural | plus large que haut |
+| `pressure-up.png` / `pressure-down.png` | dalle de sol métallique | très plate |
+| `door-closed.png` / `door-open.png` | porte de cellule à barreaux | haute et étroite |
+| `gate-lowered.png` / `gate-raised.png` | grille coulissante grillagée | haute et étroite |
+| `searchlight.png` | projecteur sur pied (le faisceau est dessiné par le jeu) | à peu près carré |
+| `portal.png` | sortie de zone : trou dans le mur, bouche d'égout ouverte ou portail entrouvert | à peu près carré |
+
+### 8.3 Terrain (priorité 2)
+
+Dossier `levels/03-escape/terrain/` : `ladder.png` (échelle de service, barreaux réguliers, 100 × 256), `bridge-small.png`, `bridge-medium.png`, `bridge-long.png` (passerelles grillagées, plancher plat), `washer.png` (machine à laver industrielle), `bed.png` (lit superposé de cellule), `table.png` (table de réfectoire).
+
+### 8.4 Ennemis (priorité 2)
+
+Dossier `levels/03-escape/enemies/`, format 256 × 256, tournés vers la droite, pieds sur y = 220 :
+
+- **gardien** à lampe torche (casquette, uniforme bleu marine, sans arme) : `guard-idle`, `guard-walk`, `guard-alert`, `guard-knocked-out` ;
+- **chien** de garde : `dog-idle`, `dog-run`, `dog-bark`.
+
+### 8.5 Fonds (priorité 3)
+
+Dossier `levels/03-escape/backgrounds/`, **1774 × 887 px**, peu contrastés, sans sol au premier plan :
+
+| Fichier | Zone |
+| --- | --- |
+| `03-01-transfert.png` | arrivée en fourgon cellulaire dans un parking de nuit, gyrophares |
+| `03-02-blanchisserie.png` | blanchisserie : machines, vapeur, chariots de linge, tapis roulants |
+| `03-03-cour.png` | cour de promenade : grillages, mirador au loin, projecteurs |
+| `03-04-egouts.png` | égouts : tuyaux, eau verte, grilles, lumière par les bouches |
+| `03-05-mirador.png` | chemin de ronde et mirador, barbelés, lune |
+| `03-06-enceinte.png` | mur d'enceinte de nuit, forêt et liberté derrière |
+
+### 8.6 Méthode conseillée
+
+1. Commencer par **Aya** : attente, course, échelle et portrait, plus `ball.png` et `cutter.png`. Me les envoyer pour vérification en jeu avant le reste.
+2. À chaque demande, joindre l'image de l'épisode 2 de la même pose (visage, cadrage) et préciser « tenue de détenu orange, anneau de fer à la cheville droite, pas de chaîne ».
+3. Les images de présentation (bannière, vignette, affiche, titre) sont dans `PROMPTS_PRESENTATION.md`.
+
+Consigne type à copier-coller (héros) :
+
+> Illustration de jeu vidéo de plateforme 2D, style dessin animé identique à l'image de référence jointe (même personne, même visage, même coiffure, mêmes proportions, même trait et même ombrage). Sujet : **[héros]** en **[pose, image N sur M]**. Tenue : combinaison de détenu orange (voir description), anneau de fer à la cheville droite, **pas de chaîne**, mains libres. Vue de côté, tourné vers la droite, pieds sur la ligne y = 220 d'une image 256 × 256. Personnage seul, **fond transparent**, pas d'ombre au sol, pas de texte.
